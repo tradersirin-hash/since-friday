@@ -142,7 +142,7 @@ function issueRow(issue, group) {
     h("summary", {},
       h("span", { class: "title" }, issue.title),
       h("span", { class: "todo" }, todo),
-      h("span", { class: "detail" }, issue.detail, issue.why ? h("span", { class: "why" }, issue.why) : null, issue.note ? ` ${issue.note}` : null)),
+      h("span", { class: "detail" }, issue.detail, issue.why ? h("span", { class: "why" }, issue.why) : null, issue.note ? h("span", { class: "why" }, `Note: ${issue.note}`) : null)),
     h("div", { class: "more" },
       analysis.cause ? h("p", {}, analysis.cause) : null,
       analysis.impact ? h("p", {}, analysis.impact) : null,
@@ -213,7 +213,7 @@ function bookIn(issue) {
 
 function renderSheet() {
   const { trucks, previous } = page, box = $("sheet");
-  box.hidden = !previous || !trucks.dueWhileAway || trucks.bookedIn > 0;
+  box.hidden = !previous || !trucks.dueWhileAway || trucks.fromSheet > 0;
   if (box.hidden) return;
   const file = h("input", { type: "file", id: "sheet-file", accept: ".csv,text/csv", onchange: async () => { if (file.files[0]) send(await file.files[0].text()); } });
   put(box, 
@@ -378,6 +378,9 @@ const workday = (date, step) => {
 };
 const named = (date) => new Date(`${date}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" });
 
+/** The weekday, and the date where there is room for it. */
+const dayName = (date) => { const [weekday, ...rest] = named(date).split(" "); return [weekday, h("span", { class: "date" }, ` ${rest.join(" ")}`)]; };
+
 function moveTo(date) {
   change(`Opening ${named(date)}`, () => post("day", { date })).then(() => scrollTo({ top: 0 }));
 }
@@ -388,10 +391,10 @@ async function load() {
   $("warehouse").textContent = page.warehouse;
   $("day").textContent = named(page.day.date);
   const before = workday(page.day.date, -1), after = workday(page.day.date, 1);
-  $("back").textContent = `‹ ${named(before)}`;
+  put($("back"), "‹ ", ...dayName(before));
   $("back").disabled = before < "2026-12-11";
   $("back").onclick = () => moveTo(before);
-  $("forward").textContent = `${named(after)} ›`;
+  put($("forward"), ...dayName(after), " ›");
   $("forward").onclick = () => moveTo(after);
   $("headline").textContent = page.headline;
   $("subline").textContent = subline();

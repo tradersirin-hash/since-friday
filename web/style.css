@@ -63,7 +63,7 @@ label { font-size: 13px; color: var(--ink-2); }
 .brand { display: flex; flex-direction: column; line-height: 1.25; }
 .brand strong { font-size: 17px; letter-spacing: -.01em; }
 .brand span { font-size: 13px; color: var(--ink-2); }
-.days { display: flex; align-items: center; gap: 14px; }
+.days { display: flex; align-items: center; gap: 14px; } .days button { gap: .3em; }
 .days h1 { font-size: 20px; font-weight: 650; min-width: 11ch; text-align: center; }
 .tools { display: flex; gap: 8px; justify-content: flex-end; }
 
@@ -166,15 +166,15 @@ dialog::backdrop { background: rgba(10, 20, 15, .45); }
 
 @media (max-width: 1240px) {
   .board { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
-  .board > .stack:last-child { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .board > .stack:last-child { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .numbers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 860px) {
-  .top { grid-template-columns: 1fr auto; padding: 10px 16px; } .days { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; } .days h1 { font-size: 18px; }
+  .top { grid-template-columns: 1fr auto; padding: 10px 16px; } .days { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; gap: 8px; } .days .date { display: none; } .days h1 { font-size: 18px; }
   main { padding: 14px 16px 32px; }
   .board, .board > .stack:last-child { grid-template-columns: minmax(0, 1fr); }
   .numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .issue > summary { grid-template-columns: minmax(0, 1fr); } .issue .todo { text-align: left; order: 3; }
+  .issue > summary { grid-template-columns: minmax(0, 1fr); } .issue .todo { text-align: left; order: 3; } .issue .todo:empty { display: none; }
   .rule, .line, .print, .widgets .line { grid-template-columns: minmax(0, 1fr); }
   button, .button, select, input { min-height: 44px; }
 }

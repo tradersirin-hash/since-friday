@@ -162,10 +162,12 @@ ClassMethod GetSettings() As %Status
 ClassMethod PutSetting(name As %String) As %Status
 {
 	if name = "asOf" quit ..Fail(400, "Use POST /v1/day to move the business date")
+	// Addresses this server calls are not for everybody who can open the page.
+	if $listfind($listbuild("recordedUrl", "liveUrl", "location"), name) quit ..Fail(400, "Change "_name_" in IRIS: do ##class(SinceFriday.Config).Set(...)")
 	set value = ..Body().value
 	set status = ##class(SinceFriday.Config).Set(name, value)
 	if $$$ISERR(status) quit ..Fail(400, $system.Status.GetErrorText(status))
-	if $listfind($listbuild("dampLimit", "dampHours", "indoorTemperature", "weatherSource", "recordedUrl", "liveUrl"), name) {
+	if $listfind($listbuild("dampLimit", "dampHours", "indoorTemperature", "weatherSource"), name) {
 		set status = ##class(SinceFriday.Weather.Service).Now()
 		if $$$ISERR(status) quit ..Fail(502, $system.Status.GetErrorText(status))
 	}

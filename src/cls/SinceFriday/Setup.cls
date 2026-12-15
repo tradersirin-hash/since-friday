@@ -18,6 +18,7 @@ ClassMethod Install(ownData As %String = {..#OWNDATA}) As %Status
 		do ..Step("Packing plan", ##class(SinceFriday.Plan).Rebuild())
 		do ..Step("Analytics cubes", ##class(SinceFriday.Analytics).BuildCubes())
 		do ..Step("Business KPIs", ##class(SinceFriday.Analytics).RegisterKPIs())
+		do ..Step("Encrypted connection to the live weather service", ..CreateSSLConfiguration())
 		do ..Step("Weather and analysis in the SCO production", ..ExtendProduction())
 		do ..Step("Web page and API", ..CreateWebApplications())
 	} catch error {
@@ -61,6 +62,17 @@ ClassMethod RegisterObjects() As %Status
 	set status = $$$OK
 	do ##class(SC.Core.API.Data.CustomObjectApiImpl).RefreshCustomDataObjectApi(.status)
 	quit status
+}
+
+/// Only used with weatherSource = live. The certificate of the service is checked.
+ClassMethod CreateSSLConfiguration() As %Status
+{
+	new $namespace
+	set $namespace = "%SYS"
+	if ##class(Security.SSLConfigs).Exists("SinceFriday") quit $$$OK
+	set properties("CAFile") = "%OSCertificateStore", properties("VerifyPeer") = 1, properties("Enabled") = 1
+	set properties("Description") = "Since Friday: live weather from api.open-meteo.com"
+	quit ##class(Security.SSLConfigs).Create("SinceFriday", .properties)
 }
 
 /// Folder with the page.

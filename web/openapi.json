@@ -1,0 +1,816 @@
+{
+ "openapi": "3.0.3",
+ "info": {
+  "title": "Since Friday",
+  "version": "1.0.0",
+  "license": {
+   "name": "MIT",
+   "url": "https://opensource.org/licenses/MIT"
+  },
+  "description": "Warehouse handover on InterSystems Supply Chain Orchestrator. All dates are warehouse days. The business date is a setting; the contest data stops on Friday 11 December 2026."
+ },
+ "servers": [
+  {
+   "url": "/sincefriday/api/v1"
+  }
+ ],
+ "paths": {
+  "/lots/next": {
+   "get": {
+    "summary": "The lot to pick next: expires first, and may still ship",
+    "parameters": [
+     {
+      "name": "item",
+      "in": "query",
+      "description": "Item id or exact item name",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "example": "PART004"
+     },
+     {
+      "name": "asOf",
+      "in": "query",
+      "description": "Day to look from; the business date when left out",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "example": "2026-12-11"
+     },
+     {
+      "name": "minDays",
+      "in": "query",
+      "description": "Days a lot must have left",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "default": 21
+      }
+     },
+     {
+      "name": "boundary",
+      "in": "query",
+      "description": "A lot with exactly minDays left: skip it or ship it",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "skip",
+        "ship"
+       ],
+       "default": "skip"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The lot, the lots skipped with the reason, and the lots behind it",
+      "content": {
+       "application/json": {
+        "schema": {},
+        "example": {
+         "item": "PART004",
+         "name": "Gingerbread Cookies (10 ct)",
+         "asOf": "2026-12-11",
+         "minDays": 21,
+         "boundary": "skip",
+         "rule": "A lot ships when it has more than 21 days left on 2026-12-11.",
+         "lot": {
+          "id": "7c6c1fec-05e8-4c04-864c-c1be8d6d942e",
+          "quantity": 93,
+          "bin": "C-17",
+          "expires": "2027-01-04",
+          "daysLeft": 24,
+          "lastShipDay": "2026-12-13"
+         },
+         "skipped": [
+          {
+           "id": "d205327a-20e4-4eb7-a7a7-1fb601614e7a",
+           "quantity": 70,
+           "bin": "C-23",
+           "expires": "2027-01-01",
+           "daysLeft": 21,
+           "reason": "Exactly 21 days left"
+          }
+         ],
+         "after": []
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something in the request is wrong; the message says what",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "There is no such item",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/handover": {
+   "get": {
+    "summary": "Everything the page shows: numbers now and at the last close, what changed, weather, short parts",
+    "responses": {
+     "200": {
+      "description": "The handover",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/handover.pdf": {
+   "get": {
+    "summary": "The handover on paper, with a box to tick on every line",
+    "parameters": [
+     {
+      "name": "paper",
+      "in": "query",
+      "description": "Size of the sheets",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "a4",
+        "a3",
+        "letter"
+       ],
+       "default": "a4"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "A PDF",
+      "content": {
+       "application/pdf": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something in the request is wrong; the message says what",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/dashboards": {
+   "get": {
+    "summary": "IRIS BI dashboards of this namespace and their widgets",
+    "responses": {
+     "200": {
+      "description": "The dashboards",
+      "content": {
+       "application/json": {
+        "schema": {},
+        "example": [
+         {
+          "name": "Since Friday/Warehouse",
+          "title": "CrunchCo warehouse",
+          "widgets": [
+           {
+            "name": "Suppliers",
+            "title": "Who delivers on time? (% of delivered trucks)"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/dashboards.pdf": {
+   "get": {
+    "summary": "Any IRIS BI dashboard as a PDF, on one sheet or on several",
+    "parameters": [
+     {
+      "name": "name",
+      "in": "query",
+      "description": "Full name; several names with a comma",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "example": "Since Friday/Warehouse"
+     },
+     {
+      "name": "layout",
+      "in": "query",
+      "description": "screen: one sheet, as on screen. pages: one sheet per widget with all its numbers",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "screen",
+        "pages"
+       ],
+       "default": "screen"
+      }
+     },
+     {
+      "name": "sheets",
+      "in": "query",
+      "description": "Your own sheets: widget names with a comma, sheets with a semicolon. Goes before layout",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "example": "Suppliers,Week;Stock"
+     },
+     {
+      "name": "paper",
+      "in": "query",
+      "description": "Size of the sheets",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "a4",
+        "a3",
+        "letter"
+       ],
+       "default": "a4"
+      }
+     },
+     {
+      "name": "orientation",
+      "in": "query",
+      "description": "Direction of the sheets",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "landscape",
+        "portrait"
+       ],
+       "default": "landscape"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "A PDF",
+      "content": {
+       "application/pdf": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something in the request is wrong; the message says what",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/suppliers": {
+   "get": {
+    "summary": "On-time share per supplier, against the day we asked for and the day they promised, worst first",
+    "responses": {
+     "200": {
+      "description": "The suppliers",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/orders": {
+   "get": {
+    "summary": "Open store orders with the bins to pick from",
+    "parameters": [
+     {
+      "name": "state",
+      "in": "query",
+      "description": "Only these",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "ready",
+        "waiting"
+       ]
+      }
+     },
+     {
+      "name": "due",
+      "in": "query",
+      "description": "Committed ship date on or before this day",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "description": "At most this many",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "default": 50
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The orders in the order they get stock",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "400": {
+      "description": "Something in the request is wrong; the message says what",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/issues": {
+   "get": {
+    "summary": "SCO issues of Since Friday with facts and advice",
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "description": "open, or all",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "open",
+        "all"
+       ],
+       "default": "open"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The issues",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/issues/{uid}/close": {
+   "post": {
+    "summary": "Close an issue in SCO",
+    "parameters": [
+     {
+      "name": "uid",
+      "in": "path",
+      "required": true,
+      "description": "SCO issue",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "note": {
+          "type": "string",
+          "maxLength": 500
+         }
+        },
+        "required": [
+         "note"
+        ]
+       },
+       "example": {
+        "note": "Called the carrier, arrives at noon"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Closed",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "400": {
+      "description": "Something in the request is wrong; the message says what",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/trucks/{uid}/receipt": {
+   "post": {
+    "summary": "Book a truck in: receipt on the shipment, goods as new lots",
+    "parameters": [
+     {
+      "name": "uid",
+      "in": "path",
+      "required": true,
+      "description": "SCO supply shipment",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "arrived": {
+          "type": "string"
+         },
+         "lines": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "part": {
+             "type": "string"
+            },
+            "received": {
+             "type": "integer"
+            },
+            "expires": {
+             "type": "string"
+            }
+           }
+          }
+         }
+        }
+       },
+       "example": {
+        "arrived": "2026-12-14 06:30:00",
+        "lines": [
+         {
+          "part": "PART001",
+          "received": 430,
+          "expires": "2027-06-30"
+         }
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Booked in; issues and the packing plan are up to date",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "400": {
+      "description": "Something in the request is wrong; the message says what",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/dock-sheet": {
+   "post": {
+    "summary": "Book in many trucks from a CSV file",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "text/csv": {
+       "schema": {
+        "type": "string"
+       },
+       "example": "truck,arrived,part,received,expires\n"
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "What was booked in",
+      "content": {
+       "application/json": {
+        "schema": {},
+        "example": {
+         "trucks": 20,
+         "units": 6604,
+         "skipped": 0,
+         "errors": []
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something in the request is wrong; the message says what",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/dock-sheet/sample": {
+   "get": {
+    "summary": "The weekend dock sheet of our own data set",
+    "responses": {
+     "200": {
+      "description": "CSV",
+      "content": {
+       "text/csv": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/weather/refresh": {
+   "post": {
+    "summary": "Fetch the forecast now instead of waiting for the schedule",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {}
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Readings and damp spells",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "502": {
+      "description": "The weather service did not answer. The last forecast stays in use."
+     }
+    }
+   }
+  },
+  "/day": {
+   "post": {
+    "summary": "Open a working day",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "date": {
+          "type": "string",
+          "format": "date"
+         }
+        },
+        "required": [
+         "date"
+        ]
+       },
+       "example": {
+        "date": "2026-12-14"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The day is open",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "400": {
+      "description": "Something in the request is wrong; the message says what",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/reset": {
+   "post": {
+    "summary": "Start again from Friday 11 December 2026: deletes the issues, receipts and notes made here",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {}
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/settings": {
+   "get": {
+    "summary": "All rules with their values",
+    "responses": {
+     "200": {
+      "description": "The settings",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/settings/{name}": {
+   "put": {
+    "summary": "Change a rule and work everything out again",
+    "parameters": [
+     {
+      "name": "name",
+      "in": "path",
+      "required": true,
+      "description": "Name of the setting",
+      "schema": {
+       "type": "string"
+      },
+      "example": "minDays"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "value": {}
+        },
+        "required": [
+         "value"
+        ]
+       },
+       "example": {
+        "value": 28
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Changed",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "400": {
+      "description": "Something in the request is wrong; the message says what",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/health": {
+   "get": {
+    "summary": "Is everything running?",
+    "responses": {
+     "200": {
+      "description": "Status",
+      "content": {
+       "application/json": {
+        "schema": {},
+        "example": {
+         "status": "ok",
+         "day": "2026-12-11",
+         "production": 1,
+         "weather": "ok"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "Error": {
+    "type": "object",
+    "properties": {
+     "error": {
+      "type": "integer"
+     },
+     "message": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ }
+}

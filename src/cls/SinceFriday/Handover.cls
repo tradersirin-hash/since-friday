@@ -114,8 +114,8 @@ ClassMethod Trucks(today As %Integer, next As %Integer, previous As %Integer) As
 		if previous '= "", day > previous, day < today set whileAway = whileAway + 1
 	}
 	&sql(CLOSE road)
-	&sql(SELECT COUNT(*) INTO :booked FROM SinceFriday.Dock)
-	quit {"overdue": (+overdue), "dueToday": (+dueToday), "dueOnDaysOff": (+daysOff), "dueWhileAway": (+whileAway), "bookedIn": (+booked)}
+	&sql(SELECT COUNT(*), SUM(fromSheet) INTO :booked, :sheet FROM SinceFriday.Dock)
+	quit {"overdue": (+overdue), "dueToday": (+dueToday), "dueOnDaysOff": (+daysOff), "dueWhileAway": (+whileAway), "bookedIn": (+booked), "fromSheet": (+sheet)}
 }
 
 /// Humidity inside and outside per hour around the business date, and the damp spells.

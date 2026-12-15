@@ -11,12 +11,15 @@ Property oldStatus As %String(MAXLEN = 64);
 /// Lots this booking created.
 Property lots As list Of %String(MAXLEN = 128);
 
+/// Booked in from a dock sheet, not one by one on the page.
+Property fromSheet As %Boolean [ InitialExpression = 0 ];
+
 Index uidIndex On shipmentUid [ IdKey, Unique ];
 
 /// Book one truck in. lines: [{"part": …, "received": …, "expires": "YYYY-MM-DD" or ""}].
 /// Without lines everything on the shipment counts as received, with no expiry date yet.
 /// Run SinceFriday.Shift.Refresh afterwards: one refresh serves any number of trucks.
-ClassMethod Receive(uid As %String, arrived As %String = "", lines As %DynamicArray = "") As %Status
+ClassMethod Receive(uid As %String, arrived As %String = "", lines As %DynamicArray = "", fromSheet As %Boolean = 0) As %Status
 {
 	set status = $$$OK
 	tstart
@@ -29,7 +32,7 @@ ClassMethod Receive(uid As %String, arrived As %String = "", lines As %DynamicAr
 		if $zdatetimeh(arrived, 3, , , , , , , , "") = "" $$$ThrowStatus($$$ERROR($$$GeneralError, "Not a date and time: "_arrived))
 		if $extract(arrived, 1, 10) ] today $$$ThrowStatus($$$ERROR($$$GeneralError, "A truck cannot arrive after today, "_today))
 
-		set booking = ..%New(), booking.shipmentUid = uid, booking.oldStatus = truck.status
+		set booking = ..%New(), booking.shipmentUid = uid, booking.oldStatus = truck.status, booking.fromSheet = fromSheet
 		if '$isobject(lines) set lines = ..LinesOf(uid)
 		set iterator = lines.%GetIterator()
 		while iterator.%GetNext(.index, .line) {
@@ -86,7 +89,7 @@ ClassMethod ReceiveSheet(csv As %String) As %DynamicObject
 	set iterator = sheet.trucks.%GetIterator()
 	while iterator.%GetNext(.index, .truck) {
 		if ..%ExistsId(truck.uid) { set result.skipped = result.skipped + 1 continue }
-		set status = ..Receive(truck.uid, truck.arrived, truck.lines)
+		set status = ..Receive(truck.uid, truck.arrived, truck.lines, 1)
 		if $$$ISERR(status) { do result.errors.%Push($system.Status.GetErrorText(status)) continue }
 		set result.trucks = result.trucks + 1
 		set lines = truck.lines.%GetIterator()
