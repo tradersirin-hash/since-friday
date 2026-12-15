@@ -21,7 +21,8 @@ jobs:
       - run: docker compose up -d --build --wait
       - run: docker compose exec -T sco python3 -m unittest discover -v -s tests/system
       - if: success() || failure()
-        run: echo 'do ##class(SinceFriday.Tests.Rules).Run() halt' | docker compose exec -T sco iris session IRIS -U SC | tee /dev/stderr | grep -qE "Rules: ([0-9]+) of \1 tests passed"
+        run: |
+          echo 'do ##class(SinceFriday.Tests.Rules).Run() halt' | docker compose exec -T sco iris session IRIS -U SC | tee /dev/stderr | grep -qE "Rules: ([0-9]+) of \1 tests passed"
       - if: failure()
         run: |
           echo 'do ##class(SinceFriday.Tests.Rules).Errors() halt' | docker compose exec -T sco iris session IRIS -U SC || true
