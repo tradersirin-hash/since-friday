@@ -42,7 +42,7 @@ ClassMethod Receive(uid As %String, arrived As %String = "", lines As %DynamicAr
 			set lot = ##class(SC.Data.ProductInventory).%New()
 			set lot.uid = $extract(uid, 1, 8)_"-"_part_"-"_(index + 1)
 			set lot.productId = part, lot.siteLocationId = truck.destinationLocationId
-			set lot.quantity = line.received, lot.quantityUnits = "Each"
+			set lot.quantity = line.received, lot.quantityUom = "Each", lot.storageDate = arrived
 			set lot.locationNumber = "DOCK-00"
 			if line.expires '= "" set lot.expirationDate = line.expires_" 00:00:00"
 			$$$ThrowOnError(lot.%Save())

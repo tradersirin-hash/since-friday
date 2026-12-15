@@ -17,6 +17,7 @@ ClassMethod Install(ownData As %String = {..#OWNDATA}) As %Status
 		do ..Step("Analytics cubes", ##class(SinceFriday.Analytics).BuildCubes())
 		do ..Step("Business KPIs", ##class(SinceFriday.Analytics).RegisterKPIs())
 		do ..Step("Weather and analysis in the SCO production", ..ExtendProduction())
+		do ..Step("Web page and API", ..CreateWebApplications())
 	} catch error {
 		set status = error.AsStatus()
 	}
@@ -38,6 +39,68 @@ ClassMethod RegisterObjects() As %Status
 	set status = $$$OK
 	do ##class(SC.Core.API.Data.CustomObjectApiImpl).RefreshCustomDataObjectApi(.status)
 	quit status
+}
+
+/// Folder with the page.
+Parameter WEB = "/opt/sincefriday/web/";
+
+/// Resources of the role our web pages run with, besides the database of this namespace.
+Parameter RESOURCES = "%DB_IRISSYS:R,%DB_IRISLIB:R,%DB_ENSLIB:R,%DB_IRISTEMP:RW,%Admin_Task:U,%Development:U,%Ens_ConfigItemRun:U,%Ens_ProductionRun:U,%DeepSee_Admin:U";
+
+/// The page at /sincefriday/ and the API at /sincefriday/api. They open without a login, because the
+/// container only listens on this computer; with login = 1 they ask for an IRIS user. Either way the
+/// code runs with the role SinceFriday, not with %All.
+ClassMethod CreateWebApplications(web As %String = {..#WEB}, login As %Boolean = 0) As %Status
+{
+	set namespace = $namespace, status = $$$OK
+	set directory = $piece(##class(%SYS.Namespace).GetGlobalDest(namespace, "SinceFriday.ConfigD"), "^", 2)
+	new $namespace
+	try {
+		set $namespace = "%SYS"
+		set resource = ##class(SYS.Database).%OpenId(directory).ResourceName
+		set resources = $select(resource = "": "%DB_%DEFAULT", 1: resource)_":RW,"_..#RESOURCES
+		if ##class(Security.Roles).Exists("SinceFriday") $$$ThrowOnError(##class(Security.Roles).Delete("SinceFriday"))
+		$$$ThrowOnError(##class(Security.Roles).Create("SinceFriday", "Web pages of Since Friday", resources))
+
+		kill page
+		set page("NameSpace") = namespace, page("Enabled") = 1, page("MatchRoles") = ":SinceFriday"
+		// 64 is no login, 32 is an IRIS user name and password.
+		set page("AuthEnabled") = $select(login: 32, 1: 64), page("CookiePath") = "/sincefriday/"
+		merge api = page
+		set page("Path") = web, page("ServeFiles") = 1, page("ServeFilesTimeout") = 60
+		set page("Description") = "Since Friday: the page"
+		set api("DispatchClass") = "SinceFriday.API", api("Description") = "Since Friday: the API"
+		if ##class(Security.Applications).Exists("/sincefriday") $$$ThrowOnError(##class(Security.Applications).Delete("/sincefriday"))
+		if ##class(Security.Applications).Exists("/sincefriday/api") $$$ThrowOnError(##class(Security.Applications).Delete("/sincefriday/api"))
+		$$$ThrowOnError(##class(Security.Applications).Create("/sincefriday", .page))
+		$$$ThrowOnError(##class(Security.Applications).Create("/sincefriday/api", .api))
+		set $namespace = namespace
+		do ..GrantTables()
+	} catch error {
+		set status = error.AsStatus()
+	}
+	quit status
+}
+
+/// SQL rights of the role: read SCO's data, change only what this project writes.
+ClassMethod GrantTables() [ Private ]
+{
+	for schema = "SC_Data", "SC_Core_Data_Internal", "SC_Core_Analytics_KPI" { do ..Grant("SELECT ON SCHEMA "_schema) }
+	do ..Grant("SELECT, INSERT, UPDATE, DELETE ON SCHEMA SinceFriday")
+	// Before SCO starts an analysis it checks whether somebody is working on the issue in a workflow.
+	do ..Grant("SELECT ON EnsLib_Workflow.TaskResponse")
+	// SCO finds the records behind a KPI in the fact tables of the cubes.
+	for cube = "Trucks", "Lots", "Orders", "Sales", "Damp" { do ..Grant("SELECT ON SCHEMA SinceFriday_Cube_"_cube) }
+	for table = "Issue", "DampSpell", "HumidityReading", "ProductInventory", "SupplyShipment" {
+		do ..Grant("INSERT, UPDATE, DELETE ON SC_Data."_table)
+	}
+	do ..Grant("INSERT, UPDATE, DELETE ON SCHEMA SC_Core_Data_Internal")
+}
+
+ClassMethod Grant(privilege As %String) [ Private ]
+{
+	set result = ##class(%SQL.Statement).%ExecDirect(, "GRANT "_privilege_" TO SinceFriday")
+	if result.%SQLCODE < 0 $$$ThrowStatus($$$ERROR($$$SQLError, result.%SQLCODE, privilege_": "_result.%Message))
 }
 
 /// Items we add to SCO's default production: name, class, seconds between calls (services only).

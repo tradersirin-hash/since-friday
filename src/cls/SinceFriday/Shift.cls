@@ -33,15 +33,14 @@ ClassMethod MoveTo(date As %String) As %Status
 		if to '= from do ..Leave(from)
 
 		$$$ThrowOnError(##class(SinceFriday.Config).Set("asOf", date))
-		// Without weather the rest of the page still works; Weather.Status keeps the reason.
-		do ##class(SinceFriday.Weather.Service).Now()
-		$$$ThrowOnError(..Recalculate())
-
 		set shift = ..%OpenId(to)
 		if '$isobject(shift) set shift = ..%New(), shift.day = to
 		if to '= from set shift.previous = $select(from < to: from, 1: "")
-		set shift.openedAt = $zdatetime($ztimestamp, 3)
+		if (to '= from) || (shift.openedAt = "") set shift.openedAt = $zdatetime($ztimestamp, 3)
 		$$$ThrowOnError(shift.%Save())
+		// Without weather the rest of the page still works; Weather.Status keeps the reason.
+		do ##class(SinceFriday.Weather.Service).Now()
+		$$$ThrowOnError(..Recalculate())
 	} catch error {
 		set status = error.AsStatus()
 	}
@@ -114,6 +113,7 @@ ClassMethod UpdateIssues() As %Status
 		if $$$ISERR(status) quit
 	}
 	if $$$ISERR(status) quit status
+	do ##class(SinceFriday.Issues).Title()
 	$$$QuitOnError(##class(SC.Core.Tasks.AnalyzeAllNewIssues).%New().OnTask())
 	$$$QuitOnError(..AnalyseAgain())
 	quit ..StartAnalyses()

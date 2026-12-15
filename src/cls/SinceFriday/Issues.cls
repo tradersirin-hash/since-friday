@@ -19,11 +19,32 @@ ClassMethod Describe(id As %Integer) As %DynamicObject
 	set issue = ##class(SC.Data.Issue).%OpenId(id)
 	set row = {"uid": (issue.uid), "kpi": (issue.triggerObjectId), "type": (issue.impactedObjectType), "status": (issue.status)}
 	do row.%Set("severity", issue.severity, "number")
-	set row.openedAt = issue.recordCreatedTime, row.closedAt = issue.closeTime, row.resolution = issue.resolutionType, row.note = issue.resolutionNote
+	set row.openedAt = issue.recordCreatedTime, row.closedAt = ..ClosedAt(issue), row.resolution = issue.resolutionType, row.note = issue.resolutionNote
 	set row.facts = ##class(SinceFriday.Facts).About(issue.impactedObjectType, issue.impactedObjectId)
 	do ..Phrase(row)
+	// A closed issue keeps the words it had while it was open.
+	if issue.status = "closed", issue.issueData '= "" set row.title = issue.description, row.detail = issue.issueData
 	set row.analysis = ..Analysis(id)
 	quit row
+}
+
+/// When SCO closes an issue by itself it leaves closeTime empty, so the last update has to do.
+ClassMethod ClosedAt(issue As SC.Data.Issue) As %String
+{
+	if issue.status '= "closed" quit ""
+	quit $select(issue.closeTime '= "": issue.closeTime, 1: issue.lastUpdatedTime)
+}
+
+/// SCO gives every issue of a KPI the same description. Write what each one is about instead, so it
+/// also reads well in SCO's own screens and API.
+ClassMethod Title()
+{
+	set iterator = ..List("open").%GetIterator()
+	while iterator.%GetNext(.index, .row) {
+		set uid = row.uid, title = $extract(row.title, 1, 128), detail = $extract(row.detail, 1, 512)
+		&sql(UPDATE SC_Data.Issue SET description = :title, issueData = :detail WHERE uid = :uid AND (description <> :title OR issueData IS NULL OR issueData <> :detail))
+		if SQLCODE < 0 $$$ThrowStatus($$$ERROR($$$SQLError, SQLCODE, $get(%msg)))
+	}
 }
 
 /// Title, one line of detail and a weight for the order on the page.
@@ -33,6 +54,7 @@ ClassMethod Phrase(row As %DynamicObject)
 	if row.type = "SupplyShipment" {
 		if 'facts.%IsDefined("load") set row.title = "Truck "_facts.ref quit
 		set first = facts.load.%Get(0)
+		do row.%Set("bookable", facts.state '= "Delivered", "boolean")
 		set row.title = "Truck with "_first.quantity_" x "_first.name_" is missing"
 		set row.detail = facts.supplier_", due "_facts.dueName_$select(facts.%IsDefined("kmLeft"): ", last seen "_facts.kmLeft_" km away", 1: "")
 		set weight = 1000 + (facts.releasedDueSoon * 10) - $select(facts.%IsDefined("kmLeft"): facts.kmLeft / 10, 1: 100)
@@ -70,12 +92,12 @@ ClassMethod Analysis(issueId As %Integer) As %DynamicObject
 	quit result
 }
 
-/// What changed since the last working day Sam was here: new, worse, cleared (SCO closed it because it
-/// no longer holds), done (somebody closed it), still open.
+/// What changed since the last working day Sam was here: new, worse, still open, cleared today (SCO
+/// closed it because it no longer holds) and done today (somebody closed it).
 ClassMethod Changes() As %DynamicObject
 {
 	set today = ##class(SinceFriday.Clock).Today(), shift = ##class(SinceFriday.Shift).%OpenId(today)
-	set previous = $select($isobject(shift): shift.previous, 1: "")
+	set previous = $select($isobject(shift): shift.previous, 1: ""), opened = $select($isobject(shift): shift.openedAt, 1: "")
 	set before = ##class(SinceFriday.Shift).Remembered(previous)
 	set result = {"since": ($select(previous = "": "", 1: $zdate(previous, 3))), "sinceName": ($select(previous = "": "", 1: ##class(SinceFriday.Clock).DayName(previous))), "new": [], "worse": [], "open": [], "cleared": [], "done": []}
 
@@ -83,18 +105,31 @@ ClassMethod Changes() As %DynamicObject
 	while iterator.%GetNext(.index, .issue) {
 		set old = before.%Get(issue.uid), known = $isobject(old)
 		if issue.status = "closed" {
-			// Closed before the last working day ended: no news.
-			if 'known, previous '= "" continue
-			do result.%Get($select(issue.resolution = "noLongerValid": "cleared", 1: "done")).%Push(issue)
+			// Closed on an earlier day: no news.
+			continue:opened]issue.closedAt
+			if issue.resolution = "noLongerValid" {
+				set issue.why = ..WhyCleared(issue)
+				do result.cleared.%Push(issue)
+			} else {
+				do result.done.%Push(issue)
+			}
 			continue
 		}
 		if previous = "" { do result.open.%Push(issue) continue }
 		if 'known { do result.new.%Push(issue) continue }
 		set why = ..Worse(old.facts, issue.facts)
-		if why '= "" { set issue.worse = why do result.worse.%Push(issue) } else { do result.open.%Push(issue) }
+		if why '= "" { set issue.why = why do result.worse.%Push(issue) } else { do result.open.%Push(issue) }
 	}
 	for list = "new", "worse", "open", "cleared", "done" { do result.%Set(list, ..Sorted(result.%Get(list))) }
 	quit result
+}
+
+/// Why SCO closed an issue by itself.
+ClassMethod WhyCleared(issue As %DynamicObject) As %String
+{
+	if issue.type = "SupplyShipment" quit $select(issue.facts.state = "Delivered": "Booked in.", 1: "Still on the road, but no order due soon waits for it any more.")
+	if issue.type = "DampSpell" quit $select(issue.facts.state = "Withdrawn": "The new forecast no longer shows it.", 1: "It is over.")
+	quit "The lot is expired or gone from the shelf."
 }
 
 /// Why an issue is worse than it was, or "".
