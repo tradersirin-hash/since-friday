@@ -1,0 +1,7 @@
+// Stop the production first, otherwise stopping IRIS waits two minutes for it. It starts again by itself.
+do ##class(Ens.Director).StopProduction(20, 1)
+zn "%SYS"
+// The journal of the installation would only make the image bigger.
+do ##class(%SYS.Journal.System).SwitchFile()
+do ##class(%SYS.Journal.File).PurgeAll()
+halt

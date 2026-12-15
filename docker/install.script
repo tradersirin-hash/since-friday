@@ -1,0 +1,5 @@
+set sc = $system.OBJ.LoadDir("/opt/sincefriday/src/cls/", "ck-d", .errors, 1) write:'sc !,$system.Status.GetErrorText(sc)
+if sc set sc = ##class(SinceFriday.Setup).LoadContestData("/opt/sincefriday/dataset/") write:'sc !,$system.Status.GetErrorText(sc)
+if sc set sc = ##class(SinceFriday.Setup).Install() write:'sc !,$system.Status.GetErrorText(sc)
+write !,$select(sc: "Since Friday is installed", 1: "Not installed"),!
+halt

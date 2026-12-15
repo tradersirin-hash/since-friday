@@ -1,0 +1,4 @@
+// The image ships with expired passwords and with analytics switched off for the SC namespace.
+do ##class(Security.Users).UnExpireUserPasswords("*")
+set p("DeepSeeEnabled") = 1 set sc = ##class(Security.Applications).Modify("/csp/sc", .p) write:'sc $system.Status.GetErrorText(sc)
+halt

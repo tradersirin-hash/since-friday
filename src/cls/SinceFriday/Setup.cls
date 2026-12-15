@@ -11,6 +11,8 @@ ClassMethod Install(ownData As %String = {..#OWNDATA}) As %Status
 {
 	set status = $$$OK
 	try {
+		// SCO's own task would raise the first issues before the cubes are complete. Start turns it on again.
+		do ##class(SinceFriday.Shift).PauseMasterTask()
 		do ..Step("Zones, care limits and bins", ..LoadOwnData(ownData))
 		do ..Step("Custom SCO objects", ..RegisterObjects())
 		do ..Step("Packing plan", ##class(SinceFriday.Plan).Rebuild())
@@ -21,6 +23,26 @@ ClassMethod Install(ownData As %String = {..#OWNDATA}) As %Status
 	} catch error {
 		set status = error.AsStatus()
 	}
+	quit status
+}
+
+/// Runs when the container starts. The first time it opens the first working day, which fetches the
+/// weather and lets SCO raise its issues; later starts leave everything as it was.
+ClassMethod Start() As %Status
+{
+	if $system.Util.GetEnviron("SF_LOGIN") = 1 do ..CreateWebApplications(1)
+	if $get(^SinceFriday.Ready) {
+		do ##class(SinceFriday.Shift).ResumeMasterTask()
+		quit $$$OK
+	}
+	// Production and weather stand-in start at the same time as we do.
+	for i = 1:1:60 {
+		if ##class(Ens.Director).IsProductionRunning(), $$$ISOK(##class(SinceFriday.Weather.Service).Now()) quit
+		hang 1
+	}
+	set status = ##class(SinceFriday.Shift).MoveTo(##class(SinceFriday.Clock).TodayText())
+	if $$$ISOK(status) set ^SinceFriday.Ready = 1
+	write !, $select($$$ISOK(status): "Since Friday is ready", 1: $system.Status.GetErrorText(status)), !
 	quit status
 }
 

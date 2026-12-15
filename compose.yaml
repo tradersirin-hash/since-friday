@@ -1,0 +1,31 @@
+# docker compose up -d --build --wait
+# Then open http://localhost:52773/sincefriday/
+name: since-friday
+
+services:
+  sco:
+    build: .
+    image: since-friday
+    hostname: sco
+    ports:
+      # Only this computer can reach it. Port taken? SF_PORT=52774 docker compose up …
+      - "127.0.0.1:${SF_PORT:-52773}:52773"
+    environment:
+      SF_LOGIN: ${SF_LOGIN:-0}
+    depends_on:
+      weather:
+        condition: service_started
+
+  # Stands in for api.open-meteo.com: recorded answers, so everything works without internet access.
+  weather:
+    pull_policy: never  # the image that sco builds
+    image: since-friday
+    entrypoint: ["python3", "-u", "/opt/sincefriday/weather/server.py"]
+    command: []
+    environment:
+      WEATHER_FAIL: ${WEATHER_FAIL:-0}
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 10

@@ -67,10 +67,18 @@ ClassMethod Refresh() As %Status
 ClassMethod Begin() As %Status [ Private ]
 {
 	lock +^SinceFriday.Busy:90 else  quit $$$ERROR($$$GeneralError, "Another refresh is running, try again in a minute")
+	set status = ..PauseMasterTask()
+	if $$$ISERR(status) lock -^SinceFriday.Busy
+	quit status
+}
+
+/// Suspend SCO's minute task and wait for a run that is going on.
+ClassMethod PauseMasterTask() As %Status
+{
 	set task = ..MasterTask()
 	if task = "" quit $$$OK
 	set status = ##class(%SYS.Task).Suspend(task, 1)
-	if $$$ISERR(status) lock -^SinceFriday.Busy quit status
+	if $$$ISERR(status) quit status
 	for i = 1:1:150 {
 		set running = ""
 		&sql(SELECT RunningJobNumber INTO :running FROM %SYS.Task WHERE %ID = :task)
@@ -80,10 +88,15 @@ ClassMethod Begin() As %Status [ Private ]
 	quit $$$OK
 }
 
-ClassMethod End() [ Private ]
+ClassMethod ResumeMasterTask()
 {
 	set task = ..MasterTask()
 	if task '= "" do ##class(%SYS.Task).Resume(task)
+}
+
+ClassMethod End() [ Private ]
+{
+	do ..ResumeMasterTask()
 	lock -^SinceFriday.Busy
 }
 

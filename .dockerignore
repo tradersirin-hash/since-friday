@@ -1,0 +1,8 @@
+.git
+.github
+docs
+out
+*.md
+!data/README.md
+__pycache__
+**/__pycache__

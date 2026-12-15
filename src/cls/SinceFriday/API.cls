@@ -147,7 +147,7 @@ ClassMethod PutSetting(name As %String) As %Status
 ClassMethod Health() As %Status
 {
 	set weather = ##class(SinceFriday.Weather.Status).Current()
-	quit ..Answer({"status": "ok", "day": (##class(SinceFriday.Clock).TodayText()), "production": (##class(Ens.Director).IsProductionRunning()), "weather": ($select(weather.error = "": "ok", 1: weather.error))})
+	quit ..Answer({"status": ($select($get(^SinceFriday.Ready): "ok", 1: "starting")), "day": (##class(SinceFriday.Clock).TodayText()), "production": (##class(Ens.Director).IsProductionRunning()), "weather": ($select(weather.error = "": "ok", 1: weather.error))})
 }
 
 // ---------------------------------------------------------------- helpers
