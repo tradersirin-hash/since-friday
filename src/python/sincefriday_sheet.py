@@ -334,7 +334,8 @@ def handover(request: dict) -> bytes:
     """request: {"title", "headline", "asOf", "printed", "paper", "tiles": [{"name", "value", "was", "mood"}],
     "groups": {"new": [{"title", "detail", "todo", "why"}]}, "dashboards": [...]}
 
-    Portrait, with a box to tick on every line. The dashboard follows on its own sheet."""
+    Portrait. An open problem has a box to tick; a closed one needs no work, so it gets one short line.
+    The dashboard follows on its own sheet."""
     document = Document(request["title"], request["paper"])
     page = document.page()
     wide, bottom = page.width - 2 * MARGIN, page.height - 34
@@ -364,17 +365,27 @@ def handover(request: dict) -> bytes:
         page.text(MARGIN, top + 12, f"{title} ({len(lines)})", 11, ACCENT, True)
         top += 18
         for line in lines:
-            name = wrap(line["title"], 9.5, wide * .62, True)
-            detail = wrap(line["detail"], 8.5, wide * .62)
-            why = wrap(line.get("why") or "", 8.5, wide * .62)
-            todo = [] if closed else wrap(line["todo"], 8.5, wide * .3, True)
-            tall = max(12 * len(name) + 11 * len(detail + why), 11 * len(todo)) + 7
+            if closed:
+                name = wrap(line["title"], 8.5, wide * .48 - 18)
+                why = wrap(line.get("why") or line["detail"], 8.5, wide * .5)
+                tall = 11 * max(len(name), len(why)) + 5
+            else:
+                name = wrap(line["title"], 9.5, wide * .62, True)
+                detail = wrap(line["detail"], 8.5, wide * .62)
+                why = wrap(line.get("why") or "", 8.5, wide * .62)
+                todo = wrap(line["todo"], 8.5, wide * .3, True)
+                tall = max(12 * len(name) + 11 * len(detail + why), 11 * len(todo)) + 7
             if top + tall > bottom:
                 page = document.page()
                 top = head(page, request["title"], request["asOf"])
             page.line([(MARGIN, top), (page.width - MARGIN, top)], LINE, .5)
-            if not closed:
-                page.box(MARGIN + 1, top + 5, 9, 9, line=INK, thickness=.8)
+            if closed:
+                for left, texts, ink in ((18, name, INK), (wide * .5, why, QUIET)):
+                    for i, text in enumerate(texts):
+                        page.text(MARGIN + left, top + 11 + 11 * i, text, 8.5, ink)
+                top += tall
+                continue
+            page.box(MARGIN + 1, top + 5, 9, 9, line=INK, thickness=.8)
             for i, text in enumerate(todo):
                 page.text(MARGIN + wide * .68, top + 13 + 11 * i, text, 8.5, INK, True)
             base = top + 13

@@ -352,7 +352,7 @@ async function print() {
     board.onchange = layout.onchange = show;
     show();
     openDialog("Print",
-      h("p", {}, "The handover: what changed, with a box to tick on every line, then the dashboard."),
+      h("p", {}, "The handover: what changed, with a box to tick for every open problem, then the dashboard."),
       h("p", {}, h("a", { class: "button", href: `${API}handover.pdf`, target: "_blank", rel: "noopener" }, "Open the handover")),
       h("h3", {}, "Any IRIS BI dashboard"),
       h("form", { class: "print", onsubmit: (event) => {

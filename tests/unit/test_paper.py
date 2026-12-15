@@ -103,6 +103,15 @@ class Handover(unittest.TestCase):
         self.assertEqual(sum(page.count("Call the carrier") for page in pages), 60)
         self.assertIn("A bars widget", pages[-1])
 
+    def test_a_weekend_fits_on_one_sheet(self):
+        line = {"title": "1,804 x Roasted Cinnamon Almonds (8 oz): too old to ship", "detail": "Bin B-15, expires 3 Jan, 20 days left", "why": "55 orders could still use it on Friday. Now they need a fresh lot.", "todo": "Move it out of the pick area"}
+        gone = {"title": "Truck with 440 x Candy Canes (12 ct) is missing", "detail": "Cocoa Ridge Chocolatiers, due Tue 8 Dec", "why": "Still on the road, but no order due soon waits for it any more.", "todo": "Call the carrier"}
+        tile = {"name": "Late", "value": "141", "was": "93 on Friday", "mood": "bad"}
+        pages = texts(sheet.handover({**request(widget()), "headline": "Since Friday: 1 new problem, 3 got worse, 9 cleared.", "tiles": [tile], "groups": {"new": [line], "worse": [line] * 3, "open": [line] * 4, "cleared": [gone] * 9}}))
+        self.assertEqual(len(pages), 2)
+        self.assertEqual(sum("Candy Canes" in text for text in pages[0]), 9)
+        self.assertNotIn("Call the carrier", pages[0])
+
 
 if __name__ == "__main__":
     unittest.main()

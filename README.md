@@ -31,7 +31,7 @@ The contest data stops on Friday 11 December 2026. The app starts there, at the 
 2. **Press "Monday 14 Dec".** SCO looks at its data again with the new date. It opens 6 issues, 3 known ones got worse, 8 are still open. 117 of the 140 orders due by today can be packed; 23 wait for one part, candy canes. 26 trucks were due while nobody was there to book them in.
 3. **Open "Truck with 430 x Candy Canes is missing".** The truck was last seen 98 km away and was due on Sunday, so the advice is to look at the dock before calling anybody. One click books it in.
 4. **Or press "Use the sample sheet".** The weekend guard's list books 20 trucks in at once. All 140 orders can be packed, and SCO closes 9 issues by itself.
-5. **Press "Print".** The handover fits on one sheet of paper, with a box to tick on every line.
+5. **Press "Print".** The handover fits on one sheet of paper, with a box to tick for every open problem.
 
 Moving the date is not a trick of the page: SCO's own issue engine opens, changes and closes real issues. *Rules → Start again from Friday 11 December* brings Friday back.
 

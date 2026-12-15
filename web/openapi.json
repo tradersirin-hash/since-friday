@@ -141,7 +141,7 @@
   },
   "/handover.pdf": {
    "get": {
-    "summary": "The handover on paper, with a box to tick on every line",
+    "summary": "The handover on paper, with a box to tick for every open problem",
     "parameters": [
      {
       "name": "paper",
