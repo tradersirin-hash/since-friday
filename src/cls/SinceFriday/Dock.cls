@@ -42,7 +42,7 @@ ClassMethod Receive(uid As %String, arrived As %String = "", lines As %DynamicAr
 			set part = line.part
 			&sql(SELECT COUNT(*) INTO :known FROM SC_Data.SupplyShipmentLine WHERE supplyShipmentId = :uid AND productId = :part)
 			if known = 0 $$$ThrowStatus($$$ERROR($$$GeneralError, part_" is not on truck "_$extract(uid, 1, 8)))
-			if '$isvalidnum(line.received, 0, 0) $$$ThrowStatus($$$ERROR($$$GeneralError, "Not a number of units: "_line.received))
+			if '$isvalidnum(line.received) || (line.received < 0) || (line.received \ 1 '= +line.received) $$$ThrowStatus($$$ERROR($$$GeneralError, "Not a number of units: "_line.received))
 			if line.expires '= "", $zdateh(line.expires, 3, , , , , , , "") = "" $$$ThrowStatus($$$ERROR($$$GeneralError, "Not a date: "_line.expires))
 			continue:line.received=0
 			set lot = ##class(SC.Data.ProductInventory).%New()

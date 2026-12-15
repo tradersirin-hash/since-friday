@@ -47,17 +47,27 @@ ClassMethod Print(names As %String, layout As %String = "screen", sheets As %Str
 	if '$isobject(board) quit $$$ERROR($$$GeneralError, "There is no dashboard """_name_"""")
 	set request.title = $select(request.dashboards.%Size() = 1: board.title, 1: "Dashboards")
 	if sheets '= "" {
-		set request.sheets = []
+		set request.sheets = [], iterator = request.dashboards.%GetIterator()
+		while iterator.%GetNext(.index, .board) {
+			set widgets = board.widgets.%GetIterator()
+			while widgets.%GetNext(.number, .widget) { set known($zconvert(widget.name, "L")) = "" }
+		}
 		for i = 1:1:$length(sheets, ";") {
 			set sheet = [], text = $piece(sheets, ";", i)
-			for j = 1:1:$length(text, ",") { do sheet.%Push($piece(text, ",", j)) }
-			do request.sheets.%Push(sheet)
+			for j = 1:1:$length(text, ",") {
+				set name = $zstrip($piece(text, ",", j), "<>W") continue:name=""
+				if '$data(known($zconvert(name, "L"))) set unknown = name
+				do sheet.%Push(name)
+			}
+			if sheet.%Size() do request.sheets.%Push(sheet)
 		}
+		if $data(unknown) quit $$$ERROR($$$GeneralError, "There is no widget """_unknown_""" on this dashboard")
+		if 'request.sheets.%Size() quit $$$ERROR($$$GeneralError, "sheets names no widget, try sheets=Suppliers,Week;Stock")
 	}
 	quit ..Draw("dashboards", request, .stream)
 }
 
-/// The handover for the clipboard: what changed, with a box to tick on every line, then the dashboard.
+/// The handover for the clipboard: what changed, with a box to tick for every open problem, then the dashboard.
 ClassMethod Handover(paper As %String = "a4", Output stream As %Stream.TmpBinary) As %Status
 {
 	set stream = ""

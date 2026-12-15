@@ -7,6 +7,7 @@ ClassMethod List(state As %String = "", due As %String = "", limit As %Integer =
 {
 	set result = {"asOf": (##class(SinceFriday.Clock).TodayText()), "total": 0, "orders": []}
 	set where = " WHERE 1 = 1", values = 0
+	if state '= "", '$listfind($listbuild("Ready", "Waiting"), $zconvert(state, "W")) quit {"error": 400, "message": "state must be Ready or Waiting"}
 	if state '= "" set where = where_" AND p.state = ?", values = values + 1, values(values) = $zconvert(state, "W")
 	if due '= "" {
 		set day = $zdateh(due, 3, , , , , , , "")

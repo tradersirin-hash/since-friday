@@ -109,7 +109,9 @@ class Story(unittest.TestCase):
         for expected, path, body, method in (
             (404, "lots/next?item=PART999", None, None), (400, "lots/next", None, None), (400, "lots/next?item=PART004&asOf=tomorrow", None, None),
             (400, "day", {"date": "2026-12-13"}, None), (400, "settings/minDays", {"value": "many"}, "PUT"), (400, "settings/liveUrl", {"value": "http://example.com"}, "PUT"),
-            (400, "trucks/unknown/receipt", {}, None), (400, "dock-sheet", "a,b\n1,2\n", None), (400, "dashboards.pdf?name=Nope", None, None)):
+            (400, "trucks/unknown/receipt", {}, None), (400, "dock-sheet", "a,b\n1,2\n", None), (400, "dashboards.pdf?name=Nope", None, None),
+            (400, "settings/minDays", {"value": -1}, "PUT"), (400, "settings/minDays", {"value": 1.5}, "PUT"), (400, "settings/dampLimit", {"value": 500}, "PUT"), (400, "settings/indoorTemperature", {"value": "NaN"}, "PUT"), (400, "orders?state=Lost", None, None),
+            (400, "dashboards.pdf?sheets=Suppliers,Nope", None, None), (400, "dashboards.pdf?sheets=;,", None, None), (400, "dock-sheet", "x" * 1200000, None), (400, "dock-sheet", "x" * 200000, None)):
             with self.subTest(path=path):
                 status, answer = call(path, body, method, "text/csv" if isinstance(body, str) else "application/json")
                 self.assertEqual(status, expected, answer)
@@ -147,6 +149,12 @@ class Story(unittest.TestCase):
 
     def test_7_dock_sheet(self):
         _, sheet = call("dock-sheet/sample", raw=True)
+        # Half a pack cannot arrive, and the truck must not count as booked in after that.
+        head, first = sheet.decode().splitlines()[:2]
+        cells = first.split(",")
+        cells[3] = "1.5"
+        status, answer = call("dock-sheet", f"{head}\n{','.join(cells)}\n", kind="text/csv")
+        self.assertEqual((status, answer["message"]), (400, "Not a number of units: 1.5"))
         status, answer = call("dock-sheet", sheet.decode(), kind="text/csv")
         self.assertEqual((status, answer["trucks"], answer["errors"]), (200, 20, []))
         rows = [line.split(",") for line in sheet.decode().splitlines()[1:]]

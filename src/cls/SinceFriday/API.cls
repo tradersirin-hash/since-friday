@@ -117,6 +117,7 @@ ClassMethod ReceiveTruck(uid As %String) As %Status
 ClassMethod ReceiveSheet() As %Status
 {
 	set text = $select($isobject(%request.Content): %request.Content.Read(1000000), 1: "")
+	if $isobject(%request.Content), '%request.Content.AtEnd quit ..Fail(400, "A dock sheet can have up to 1 MB")
 	set result = ##class(SinceFriday.Dock).ReceiveSheet(text)
 	set status = $$$OK
 	if result.trucks > 0 set status = ##class(SinceFriday.Shift).Refresh()

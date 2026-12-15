@@ -43,8 +43,10 @@ ClassMethod Set(name As %String, value As %String) As %Status
 {
 	set default = ..FindDefault(name)
 	if '$isobject(default) quit $$$ERROR($$$GeneralError, "There is no setting called "_name)
-	if $listfind($listbuild("minDays", "horizonDays", "dampLimit", "dampHours", "indoorTemperature"), name), '$isvalidnum(value) {
-		quit $$$ERROR($$$GeneralError, name_" must be a number")
+	// Smallest value, largest value, whole numbers only.
+	set range = $case(name, "minDays": $listbuild(0, 365, 1), "horizonDays": $listbuild(1, 60, 1), "dampLimit": $listbuild(1, 100, 0), "dampHours": $listbuild(1, 48, 1), "indoorTemperature": $listbuild(-20, 40, 0), : "")
+	if range '= "", '$isvalidnum(value) || (value < $list(range, 1)) || (value > $list(range, 2)) || ($list(range, 3) && (value \ 1 '= +value)) {
+		quit $$$ERROR($$$GeneralError, name_" must be a "_$select($list(range, 3): "whole ", 1: "")_"number from "_$list(range, 1)_" to "_$list(range, 2))
 	}
 	if name = "boundary", value '= "skip", value '= "ship" quit $$$ERROR($$$GeneralError, "boundary must be skip or ship")
 	if name = "weatherSource", value '= "recorded", value '= "live" quit $$$ERROR($$$GeneralError, "weatherSource must be recorded or live")

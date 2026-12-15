@@ -11,6 +11,13 @@ def read_sheet(text: str) -> dict:
     Accepts what people's spreadsheets really write: a byte order mark, semicolons, extra spaces
     and upper-case headers.
     """
+    try:
+        return _read(text)
+    except csv.Error as problem:
+        return {"error": f"This is not a CSV file: {problem}", "trucks": []}
+
+
+def _read(text: str) -> dict:
     text = text.lstrip("﻿").lstrip("ï»¿")
     header = text.split("\n", 1)[0]
     delimiter = ";" if header.count(";") > header.count(",") else ","
@@ -28,7 +35,7 @@ def read_sheet(text: str) -> dict:
         received = row.get("received", "")
         truck["lines"].append({
             "part": row.get("part", ""),
-            "received": int(received) if received.isdigit() else received,
+            "received": int(received) if received.isdecimal() else received,
             "expires": row.get("expires", ""),
         })
     return {"error": "", "trucks": list(trucks.values())}

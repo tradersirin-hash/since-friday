@@ -23,6 +23,10 @@ class ReadSheet(unittest.TestCase):
         # SinceFriday.Dock refuses it and names the value.
         self.assertEqual(read_sheet("truck,arrived,part,received,expires\nT,,P,some,")["trucks"][0]["lines"][0]["received"], "some")
 
+    def test_a_file_that_is_no_csv(self):
+        self.assertIn("not a CSV file", read_sheet("x" * 200000)["error"])
+        self.assertEqual(read_sheet("truck,arrived,part,received,expires\nT,,P,5²,")["trucks"][0]["lines"][0]["received"], "5²")
+
     def test_missing_columns(self):
         self.assertEqual(read_sheet("truck,part\n1,2")["error"], "The dock sheet has no column arrived, received, expires")
         self.assertTrue(read_sheet("")["error"])
