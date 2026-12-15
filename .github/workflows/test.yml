@@ -20,6 +20,10 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker compose up -d --build --wait
       - run: docker compose exec -T sco python3 -m unittest discover -v -s tests/system
-      - run: echo 'do ##class(SinceFriday.Tests.Rules).Run() halt' | docker compose exec -T sco iris session IRIS -U SC | tee /dev/stderr | grep -qE "Rules: ([0-9]+) of \1 tests passed"
+      - if: success() || failure()
+        run: echo 'do ##class(SinceFriday.Tests.Rules).Run() halt' | docker compose exec -T sco iris session IRIS -U SC | tee /dev/stderr | grep -qE "Rules: ([0-9]+) of \1 tests passed"
       - if: failure()
-        run: docker compose logs --tail 200
+        run: |
+          echo 'do ##class(SinceFriday.Tests.Rules).Errors() halt' | docker compose exec -T sco iris session IRIS -U SC || true
+          docker compose exec -T sco tail -n 80 /usr/irissys/mgr/messages.log || true
+          docker compose logs --tail 200

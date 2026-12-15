@@ -52,6 +52,52 @@ ClassMethod Authentication(name As %String) As %Integer
 	quit application("AutheEnabled")
 }
 
+/// SCO marks an analysis as failed when a second request for it arrives, even a finished one. Every
+/// analysis gets one request from us; SCO's own timer can add one.
+Method TestOneRequestPerAnalysis()
+{
+	&sql(SELECT MAX(%ID) INTO :last FROM Ens.MessageHeader)
+	do $$$AssertStatusOK(##class(SinceFriday.Shift).Refresh())
+	&sql(SELECT COUNT(*) INTO :open FROM SC_Data.Issue WHERE triggerType = 'KPI' AND triggerObjectId %STARTSWITH 'SinceFriday' AND status = 'open')
+	&sql(SELECT COUNT(*) INTO :asked FROM Ens.MessageHeader WHERE %ID > :last AND TargetConfigName = 'Run Issue Analysis' AND SourceConfigName = 'Queue Issue Analysis')
+	do $$$AssertTrue((open > 0) && (asked >= open) && (asked <= (open + 2)), asked_" requests for "_open_" open issues")
+	do $$$AssertEquals(..NotCompleted(), 0, "Every issue has advice when the page is back")
+}
+
+/// Break a finished analysis the way SCO does, then see that the issue gets its advice back.
+Method TestFailedAnalysisRunsAgain()
+{
+	&sql(SELECT TOP 1 a.issueId INTO :issue FROM SC_Core_Data_Internal.IssueAnalysis a JOIN SC_Data.Issue i ON i.%ID = a.issueId
+		WHERE i.triggerObjectId = 'SinceFridayTruckMissing' AND i.status = 'open' AND a.status = 'completed')
+	set request = ##class(SC.Core.BP.Message.RunIssueAnalysisRequest).%New(), request.issueId = issue
+	do $$$AssertStatusOK(##class(Ens.Director).CreateBusinessService("Queue Issue Analysis", .service))
+	do $$$AssertStatusOK(service.SendRequestAsync("Run Issue Analysis", request))
+	for i = 1:1:100 { quit:..NotCompleted()  hang 0.1 }
+	do $$$LogMessage("SCO after a second request: "_##class(SinceFriday.Issues).Analysis(issue).status)
+	do $$$AssertStatusOK(##class(SinceFriday.Shift).StartAnalyses())
+	do $$$AssertEquals(##class(SinceFriday.Issues).Analysis(issue).status, "completed", "The issue has advice again")
+}
+
+/// Open issues without finished advice.
+ClassMethod NotCompleted() As %Integer
+{
+	set count = 0, iterator = ##class(SinceFriday.Issues).List("open").%GetIterator()
+	while iterator.%GetNext(.index, .issue) { if issue.analysis.status '= "completed" set count = count + 1 }
+	quit count
+}
+
+/// The errors in the event log of the production, for a test run that nobody can look into.
+ClassMethod Errors()
+{
+	set rows = ##class(%SQL.Statement).%ExecDirect(, "SELECT TOP 60 TimeLogged, ConfigName, SessionId, Text FROM Ens_Util.Log WHERE Type = 2 ORDER BY ID DESC")
+	write !, "Errors in the event log, newest first:"
+	while rows.%Next() { write !, rows.TimeLogged, " ", rows.ConfigName, " [", rows.SessionId, "] ", $extract($translate(rows.Text, $char(13, 10), "  "), 1, 400) }
+	set rows = ##class(%SQL.Statement).%ExecDirect(, "SELECT a.%ID AS id, i.description, a.status, a.statusMessage FROM SC_Core_Data_Internal.IssueAnalysis a LEFT JOIN SC_Data.Issue i ON i.%ID = a.issueId WHERE a.status <> 'completed'")
+	write !, "Analyses that are not completed:"
+	while rows.%Next() { write !, rows.id, " ", rows.description, ": ", rows.status, " ", rows.statusMessage }
+	write !
+}
+
 ClassMethod Run() As %Boolean
 {
 	// The classes are loaded already; the manager only wants a folder that exists.

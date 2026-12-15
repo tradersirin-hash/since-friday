@@ -94,11 +94,12 @@ SCO 2026.1-1.7.3 is new, and the community collects its problems in [sco-bug-rep
 | A KPI with a description over 128 characters raises no issues (#15) | A test checks the length |
 | An issue KPI on a cube without a listing stops SCO's minute task (#39) | A test checks every cube |
 | A KPI value read while its cube is being built is wrong or fails (#20) | The minute task waits while a day opens |
+| A second request for the same analysis marks it as failed, even when it is finished (not reported yet) | One request per analysis, the next one only after the last was taken; a failed analysis runs again |
 
 ## Tests
 
 - `tests/unit` (no container): humidity formula, spells, packing plan, dock sheet, PDF writer, API description against the routes, limits of SCO.
-- `tests/cls`: the rules at days 0, 20, 21 and 22 inside IRIS, working days, and whether the web applications really ask for a login when told to.
+- `tests/cls`: the rules at days 0, 20, 21 and 22 inside IRIS, working days, whether the web applications really ask for a login when told to, and whether every issue gets its advice, also after SCO broke an analysis.
 - `tests/system`: the story from Friday to Monday through the API, compared with a second calculation that reads only the CSV files.
 
 ## Limits

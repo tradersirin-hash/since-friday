@@ -139,12 +139,13 @@ ClassMethod UpdateIssues() As %Status
 	quit ..StartAnalyses()
 }
 
-/// A new analysis for every open issue of ours that already has a finished one.
-ClassMethod AnalyseAgain() As %Status [ Private ]
+/// A new analysis for every open issue of ours that has none waiting; with onlyFailed for those whose
+/// newest analysis failed. count is the number of new ones.
+ClassMethod AnalyseAgain(onlyFailed As %Boolean = 0, Output count As %Integer) As %Status [ Private ]
 {
-	set status = $$$OK, kpis = $listfromstring(..#ISSUEKPIS)
+	set status = $$$OK, count = 0, kpis = $listfromstring(..#ISSUEKPIS)
 	&sql(DECLARE analysed CURSOR FOR
-		SELECT i.uid, k.analysisService INTO :uid, :process
+		SELECT i.uid, k.analysisService, i.%ID INTO :uid, :process, :id
 		FROM SC_Data.Issue i JOIN SC_Core_Analytics_KPI.KpiDefinition k ON k.name = i.triggerObjectId
 		WHERE i.triggerType = 'KPI' AND i.triggerObjectId %INLIST :kpis AND i.status = 'open'
 		AND NOT EXISTS (SELECT 1 FROM SC_Core_Data_Internal.IssueAnalysis a WHERE a.issueId = i.%ID AND a.status = 'created'))
@@ -152,6 +153,7 @@ ClassMethod AnalyseAgain() As %Status [ Private ]
 	for {
 		&sql(FETCH analysed)
 		quit:SQLCODE
+		if onlyFailed, ##class(SinceFriday.Issues).Analysis(id).status '= "failed" continue
 		set again(uid) = process
 	}
 	&sql(CLOSE analysed)
@@ -161,23 +163,71 @@ ClassMethod AnalyseAgain() As %Status [ Private ]
 		// The implementation of POST /api/SC/scbi/v1/runissueanalysis/{uid}.
 		set answer = ##class(SC.Core.API.KPI.IssueApiImpl).RunIssueAnalysis(uid, {"processName": (process)}, .code)
 		if code >= 400 set status = $$$ERROR($$$GeneralError, "SCO did not start the analysis of issue "_uid_": "_$select($isobject(answer): answer.%ToJSON(), 1: code)) quit
+		set count = count + 1
 	}
 	quit status
 }
 
-/// SCO's production starts one waiting analysis every 30 seconds. Ask for the next one until none waits.
+/// SCO's production starts one waiting analysis every 30 seconds. Do not wait for that: ask for them one
+/// after the other, and come back when all are finished.
+///
+/// An analysis must get one request only. SCO marks it as failed when a second one arrives, even if it is
+/// finished by then. So the next request has to wait until the last one was taken. SCO's own timer can
+/// still ask at the same moment; an analysis that failed therefore gets another try.
 ClassMethod StartAnalyses() As %Status
 {
 	if '##class(Ens.Director).IsProductionRunning() quit $$$OK
 	set status = ##class(Ens.Director).CreateBusinessService("Queue Issue Analysis", .service)
 	if $$$ISERR(status) quit status
-	for i = 1:1:200 {
-		&sql(SELECT COUNT(*) INTO :waiting FROM SC_Core_Data_Internal.IssueAnalysis WHERE status = 'created')
-		quit:waiting=0
-		set status = service.ProcessInput(##class(Ens.StringContainer).%New("next"))
+	&sql(SELECT MAX(%ID) INTO :last FROM Ens.MessageHeader)
+	for try = 1:1:3 {
+		for {
+			set waiting = ..Waiting() quit:waiting=""
+			set status = service.ProcessInput(##class(Ens.StringContainer).%New("next"))
+			quit:$$$ISERR(status)
+			// Nobody takes it: leave the rest to SCO's timer.
+			quit:'..Taken(waiting)
+		}
 		quit:$$$ISERR(status)
+		quit:'..Finished(+$get(last))
+		set status = ..AnalyseAgain(1, .count)
+		quit:$$$ISERR(status)||(count=0)
 	}
 	quit status
+}
+
+/// Analyses that nobody has started yet.
+ClassMethod Waiting() As %List [ Private ]
+{
+	set list = ""
+	&sql(SELECT %DLIST(%ID) INTO :list FROM SC_Core_Data_Internal.IssueAnalysis WHERE status = 'created')
+	quit $get(list)
+}
+
+/// Wait until one of these analyses is no longer waiting. 0 when none is after 15 seconds.
+ClassMethod Taken(waiting As %List) As %Boolean [ Private ]
+{
+	set until = $zhorolog + 15
+	for {
+		&sql(SELECT COUNT(*) INTO :left FROM SC_Core_Data_Internal.IssueAnalysis WHERE status = 'created' AND %ID %INLIST :waiting)
+		return:left<$listlength(waiting) 1
+		return:$zhorolog>until 0
+		hang 0.02
+	}
+}
+
+/// Wait until no analysis runs and no request for one is on its way. 0 when one still does after 15 seconds.
+ClassMethod Finished(last As %Integer) As %Boolean [ Private ]
+{
+	set until = $zhorolog + 15, kpis = $listfromstring(..#ISSUEKPIS)
+	for {
+		&sql(SELECT COUNT(*) INTO :running FROM SC_Core_Data_Internal.IssueAnalysis a JOIN SC_Data.Issue i ON i.%ID = a.issueId
+			WHERE i.triggerType = 'KPI' AND i.triggerObjectId %INLIST :kpis AND a.status NOT IN ('completed', 'failed', 'terminated'))
+		&sql(SELECT COUNT(*) INTO :coming FROM Ens.MessageHeader WHERE %ID > :last AND TargetConfigName = 'Run Issue Analysis' AND Status IN (1, 2, 3))
+		return:(running=0)&&(coming=0) 1
+		return:$zhorolog>until 0
+		hang 0.02
+	}
 }
 
 /// Remember the day as it is now, before the business date moves on.
