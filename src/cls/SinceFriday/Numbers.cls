@@ -58,6 +58,11 @@ ClassMethod All() As %DynamicObject
 	&sql(SELECT COUNT(*) INTO :ready FROM SinceFriday.OrderPlan WHERE state = 'Ready')
 	&sql(SELECT COUNT(*) INTO :all FROM SinceFriday.OrderPlan)
 	set numbers.packable = {"value": (+ready), "part": (+ready), "whole": (+all)}
+	// SCO still has these as open and late, but everything on them has been shipped.
+	set day = ##class(SinceFriday.Clock).TodayText()
+	&sql(SELECT COUNT(*) INTO :empty FROM SC_Data.SalesOrder o WHERE o.orderStatus IN ('Open', 'PartialShip') AND o.committedShipDate < :day
+		AND NOT EXISTS (SELECT 1 FROM SinceFriday.OrderPlan p WHERE p.orderUid = o.uid))
+	do numbers.lateOrders.%Set("nothingToPack", +empty, "number")
 	quit numbers
 }
 

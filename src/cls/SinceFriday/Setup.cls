@@ -3,17 +3,22 @@
 Class SinceFriday.Setup [ Abstract, Final ]
 {
 
-/// Folder with our own data set, see data/README.md.
-Parameter OWNDATA = "/opt/sincefriday/data/";
+/// Folder with data/ and web/. The IPM package keeps them in another place than the container.
+ClassMethod Folder(name As %String) As %String
+{
+	quit $get(^SinceFriday.Folder, "/opt/sincefriday/")_name_"/"
+}
 
 /// Everything except the contest data: own data, SCO custom objects, cubes, KPIs, production.
-ClassMethod Install(ownData As %String = {..#OWNDATA}) As %Status
+ClassMethod Install(folder As %String = "") As %Status
 {
 	set status = $$$OK
 	try {
+		if folder '= "" set ^SinceFriday.Folder = ##class(%File).NormalizeDirectory(folder)
+		$$$ThrowOnError(..CheckContestData())
 		// SCO's own task would raise the first issues before the cubes are complete. Start turns it on again.
 		do ##class(SinceFriday.Shift).PauseMasterTask()
-		do ..Step("Zones, care limits and bins", ..LoadOwnData(ownData))
+		do ..Step("Zones, care limits and bins", ..LoadOwnData(..Folder("data")))
 		do ..Step("Custom SCO objects", ..RegisterObjects())
 		do ..Step("Packing plan", ##class(SinceFriday.Plan).Rebuild())
 		do ..Step("Analytics cubes", ##class(SinceFriday.Analytics).BuildCubes())
@@ -74,9 +79,6 @@ ClassMethod CreateSSLConfiguration() As %Status
 	set properties("Description") = "Since Friday: live weather from api.open-meteo.com"
 	quit ##class(Security.SSLConfigs).Create("SinceFriday", .properties)
 }
-
-/// Folder with the page.
-Parameter WEB = "/opt/sincefriday/web/";
 
 /// Resources of the role our web pages run with, besides the database of this namespace.
 Parameter RESOURCES = "%DB_IRISSYS:R,%DB_IRISLIB:R,%DB_ENSLIB:R,%DB_IRISTEMP:RW,%Admin_Task:U,%Development:U,%Ens_ConfigItemRun:U,%Ens_ProductionRun:U,%DeepSee_Admin:U";

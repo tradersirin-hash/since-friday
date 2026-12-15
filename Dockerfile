@@ -17,9 +17,9 @@ COPY --chown=irisowner:irisowner docker/ docker/
 COPY --chown=irisowner:irisowner weather/ weather/
 COPY --chown=irisowner:irisowner data/ data/
 COPY --chown=irisowner:irisowner src/ src/
+COPY --chown=irisowner:irisowner tests/ tests/
 RUN bash docker/install.sh
 COPY --chown=irisowner:irisowner web/ web/
-COPY --chown=irisowner:irisowner tests/ tests/
 
 HEALTHCHECK --interval=5s --timeout=5s --start-period=180s --retries=12 CMD ["python3", "/opt/sincefriday/docker/healthcheck.py"]
 CMD ["--after", "bash /opt/sincefriday/docker/start.sh"]

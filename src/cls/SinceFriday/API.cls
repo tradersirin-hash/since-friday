@@ -128,7 +128,7 @@ ClassMethod ReceiveSheet() As %Status
 ClassMethod SampleSheet() As %Status
 {
 	set file = ##class(%Stream.FileCharacter).%New()
-	$$$QuitOnError(file.LinkToFile(##class(SinceFriday.Setup).#OWNDATA_"dock-sheet.csv"))
+	$$$QuitOnError(file.LinkToFile(##class(SinceFriday.Setup).Folder("data")_"dock-sheet.csv"))
 	set %response.ContentType = "text/csv"
 	do %response.SetHeader("Content-Disposition", "attachment; filename=dock-sheet.csv")
 	quit file.OutputToDevice()

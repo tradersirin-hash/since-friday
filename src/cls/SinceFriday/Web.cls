@@ -27,7 +27,7 @@ ClassMethod Start() As %Status
 ClassMethod File(file As %String) As %Status
 {
 	set type = $case($zconvert($piece(file, ".", *), "L"), "html": "text/html", "css": "text/css", "js": "text/javascript", "json": "application/json", "png": "image/png", "svg": "image/svg+xml", : "")
-	set path = ##class(SinceFriday.Setup).#WEB_file
+	set path = ##class(SinceFriday.Setup).Folder("web")_file
 	// One plain file name and nothing else, so no path can lead out of the folder.
 	if (type = "") || (file '? 1AN.(1AN,1"-",1"_",1".")) || (file [ "..") || '##class(%File).Exists(path) {
 		set %response.Status = "404 Not Found", %response.ContentType = "text/plain"

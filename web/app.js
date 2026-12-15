@@ -85,7 +85,7 @@ function numberList() {
       kpi: "SinceFridayOrdersWaiting", link: `orders?state=ready&due=${page.day.date}` },
     { name: "Late store orders", value: whole.format(now.lateOrders.value), unit: "",
       was: was((n) => n.lateOrders.value, whole.format, true),
-      about: "Open store orders whose committed ship date is before today.", kpi: "SinceFridayLateOrders", link: `orders?due=${page.day.date}&limit=500` },
+      about: `Open store orders whose committed ship date is before today.${now.lateOrders.nothingToPack ? ` Everything on ${now.lateOrders.nothingToPack} of them has been shipped; they only wait for somebody to close them in SCO.` : ""}`, kpi: "SinceFridayLateOrders", link: `orders?due=${page.day.date}&limit=500` },
     { name: "Open orders waiting for a part", value: whole.format(now.waitingOrders.value), unit: `of ${now.packable.whole}`,
       was: was((n) => n.waitingOrders.value, whole.format, true),
       about: "All open store orders, due or not, that cannot be packed completely today.", kpi: "SinceFridayOrdersWaiting", link: "orders?state=waiting" },

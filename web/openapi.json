@@ -93,7 +93,7 @@
            "bin": "C-23",
            "expires": "2027-01-01",
            "daysLeft": 21,
-           "reason": "Exactly 21 days left"
+           "reason": "Exactly 21 days left, the rule asks for more"
           }
          ],
          "after": []
