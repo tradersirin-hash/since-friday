@@ -122,7 +122,7 @@ ClassMethod Trucks(today As %Integer, next As %Integer, previous As %Integer) As
 ClassMethod Weather(today As %Integer) As %DynamicObject
 {
 	set status = ##class(SinceFriday.Weather.Status).Current()
-	set result = {"source": (status.source), "issued": ($select(status.issued = "": "", 1: $zdate(status.issued, 3))), "receivedAt": (status.receivedAt), "error": (status.error)}
+	set result = {"source": (status.source), "issued": ($select(status.issued = "": "", 1: $zdate(status.issued, 3))), "receivedAt": (status.receivedAt), "error": ($replace(status.error, "ERROR #5001: ", ""))}
 	set result.limit = +##class(SinceFriday.Config).Get("dampLimit"), result.indoorTemperature = +##class(SinceFriday.Config).Get("indoorTemperature")
 	set result.hours = []
 	set location = ##class(SinceFriday.Config).Get("location"), from = $zdate(today, 3)_" 00:00:00", to = $zdate(today + 5, 3)_" 00:00:00"

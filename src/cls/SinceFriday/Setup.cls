@@ -32,6 +32,29 @@ ClassMethod Install(folder As %String = "") As %Status
 	quit status
 }
 
+/// What the IPM package calls, on an SCO that runs already.
+ClassMethod InstallPackage(folder As %String) As %Status
+{
+	set ^SinceFriday.Folder = ##class(%File).NormalizeDirectory(folder)
+	if $$$ISOK(..CheckContestData()) quit ..Begin()
+	write !, "Since Friday is installed, but the contest data is not loaded completely."
+	write !, "Give it the folder with the CSV files, as this server sees it:"
+	write !, "  do $system.Status.DisplayError(##class(SinceFriday.Setup).Begin(""/path/to/dataset/""))", !
+	quit $$$OK
+}
+
+/// Load the contest data if a folder is given, set everything up and open the first day.
+/// There is no stand-in for the weather service here, so the weather comes live from Open-Meteo.
+ClassMethod Begin(dataset As %String = "") As %Status
+{
+	if dataset '= "" $$$QuitOnError(..LoadContestData(dataset))
+	$$$QuitOnError(..Install())
+	// Unlike our container, this server may listen to the whole network: ask for an IRIS user.
+	$$$QuitOnError(..CreateWebApplications(1))
+	$$$QuitOnError(##class(SinceFriday.Config).Set("weatherSource", "live"))
+	quit ..Start()
+}
+
 /// Runs when the container starts. The first time it opens the first working day, which fetches the
 /// weather and lets SCO raise its issues; later starts leave everything as it was.
 ClassMethod Start() As %Status
@@ -42,7 +65,7 @@ ClassMethod Start() As %Status
 		quit $$$OK
 	}
 	// Production and weather stand-in start at the same time as we do.
-	for i = 1:1:60 {
+	for i = 1:1:20 {
 		if ##class(Ens.Director).IsProductionRunning(), $$$ISOK(##class(SinceFriday.Weather.Service).Now()) quit
 		hang 1
 	}
@@ -101,7 +124,7 @@ ClassMethod CreateWebApplications(login As %Boolean = 0) As %Status
 		kill page
 		set page("NameSpace") = namespace, page("Enabled") = 1, page("MatchRoles") = ":SinceFriday"
 		// 64 is no login, 32 is an IRIS user name and password.
-		set page("AuthEnabled") = $select(login: 32, 1: 64), page("CookiePath") = "/sincefriday/"
+		set page("AutheEnabled") = $select(login: 32, 1: 64), page("CookiePath") = "/sincefriday/"
 		merge api = page
 		set page("DispatchClass") = "SinceFriday.Web", page("Description") = "Since Friday: the page"
 		set api("DispatchClass") = "SinceFriday.API", api("Description") = "Since Friday: the API"
@@ -238,10 +261,11 @@ ClassMethod LoadContestData(directory As %String) As %Status
 		if '##class(%File).Exists(directory_"supplyShipments.csv") {
 			$$$ThrowStatus($$$ERROR($$$GeneralError, "No contest data in "_directory))
 		}
-		// The loader cannot run twice: every row would fail on its unique key, very slowly.
 		if $$$ISOK(..CheckContestData()) quit
 		do ##class(SinceFriday.Shift).PauseMasterTask()
-		$$$ThrowOnError(##class(SC.Core.Util.DataLoader).LoadData(directory))
+		// The loader cannot run twice: every row would fail on its unique key, very slowly.
+		&sql(SELECT COUNT(*) INTO :loaded FROM SC_Data.SalesOrder)
+		if loaded = 0 $$$ThrowOnError(##class(SC.Core.Util.DataLoader).LoadData(directory))
 		do ..LoadRecipes(directory_"BOM.csv")
 		do ..LoadCoordinates(directory_"supplyShipments.csv")
 		$$$ThrowOnError(..CheckContestData())

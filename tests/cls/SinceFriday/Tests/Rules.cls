@@ -1,4 +1,4 @@
-/// The rules that decide about money and shelf life, at their edges.
+/// The rules that decide about money and shelf life, at their edges, and who gets in.
 /// do ##class(SinceFriday.Tests.Rules).Run()
 Class SinceFriday.Tests.Rules Extends %UnitTest.TestCase
 {
@@ -31,6 +31,25 @@ Method TestWorkingDays()
 	do $$$AssertEquals(##class(SinceFriday.Clock).Next(friday), monday, "Monday follows Friday")
 	do $$$AssertEquals(##class(SinceFriday.Clock).Previous(monday), friday, "Friday goes before Monday")
 	do $$$AssertEquals(##class(SinceFriday.Clock).IsWorkingDay(friday + 1), 0, "Saturday is free")
+}
+
+/// IRIS ignores a misspelled application property silently, so look at what it has stored.
+Method TestLogin()
+{
+	for login = 1, 0 {
+		do $$$AssertStatusOK(##class(SinceFriday.Setup).CreateWebApplications(login))
+		for name = "/sincefriday", "/sincefriday/api" {
+			do $$$AssertEquals(..Authentication(name), $select(login: 32, 1: 64), name_" with login = "_login)
+		}
+	}
+}
+
+ClassMethod Authentication(name As %String) As %Integer
+{
+	new $namespace
+	set $namespace = "%SYS"
+	do ##class(Security.Applications).Get(name, .application)
+	quit application("AutheEnabled")
 }
 
 ClassMethod Run() As %Boolean

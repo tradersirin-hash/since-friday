@@ -49,6 +49,12 @@ ClassMethod OnPreDispatch(pUrl As %String, pMethod As %String, ByRef pContinue A
 	quit ..Fail(415, "Send this request with Content-Type: application/json")
 }
 
+/// See SinceFriday.Web.
+ClassMethod Login(skipheader As %Boolean = 1) As %Status
+{
+	quit ##class(SinceFriday.Web).Login(skipheader)
+}
+
 ClassMethod NextLot() As %Status
 {
 	if ..Query("item") = "" quit ..Fail(400, "Which item? Add ?item=PART004 or ?item=Gingerbread Cookies (10 ct)")
