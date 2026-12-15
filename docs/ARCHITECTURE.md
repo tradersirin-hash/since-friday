@@ -73,9 +73,9 @@ The business date is a setting. Moving it from Friday to Monday makes SCO open a
 
 ## 4. What is different
 
-We looked at the applications already registered. Many have a Monday page, a call list and a plan for short parts. We leave those as they are and spend our time on five points:
+We looked at the applications already registered. Many have a Monday page, a call list and a plan for short parts, and at least one compares a Friday pick plan with a Monday one. We spend our time on five points:
 
-1. **The change since the last shift is the product.** New, worse, cleared, still open, from SCO's own issues.
+1. **The change since the last shift is the product, not one view among many.** New, worse, cleared, still open, taken from the life cycle of SCO's own issues and covering trucks, lots, orders and weather together.
 2. **Friday matters too.** The cheapest fix for a lot that is too old on Monday is to ship it on Friday.
 3. **The forecast is the one known at that moment.** On Friday the app uses the forecast as issued on Friday, not the weather that came later.
 4. **Every number opens.** Definition, KPI name, the call that returns it, and the rows behind it.
