@@ -13,13 +13,13 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 -m unittest discover -s tests/unit
   clean-clone:
-    # The same two commands as in the README, on a machine that has never seen the project.
+    # The same lines as in the README, on a machine that has never seen the project.
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - run: docker compose up -d --build --wait
       - run: docker compose exec -T sco python3 -m unittest discover -v -s tests/system
-      - run: echo 'write "result ", ##class(SinceFriday.Tests.Rules).Run() halt' | docker compose exec -T sco iris session IRIS -U SC | tee /dev/stderr | grep -q "result 1\|^1$\|passed1"
+      - run: echo 'do ##class(SinceFriday.Tests.Rules).Run() halt' | docker compose exec -T sco iris session IRIS -U SC | tee /dev/stderr | grep -qE "Rules: ([0-9]+) of \1 tests passed"
       - if: failure()
         run: docker compose logs --tail 200
