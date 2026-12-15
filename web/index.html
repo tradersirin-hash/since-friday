@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>Since Friday</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23155e45'/%3E%3Cpath d='M8 10h16M8 16h10M8 22h6' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='24' cy='20' r='4' fill='%23ffb454'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><strong>Since Friday</strong><span id="warehouse"></span></div>
+  <nav class="days" aria-label="Working day">
+    <button type="button" id="back" class="quiet"></button>
+    <h1 id="day">Loading</h1>
+    <button type="button" id="forward" class="quiet"></button>
+  </nav>
+  <div class="tools">
+    <a class="button quiet" id="pdf" href="api/v1/handover.pdf" target="_blank" rel="noopener">Print sheet</a>
+    <button type="button" id="open-settings" class="quiet">Rules</button>
+  </div>
+</header>
+
+<main id="main" aria-busy="true">
+  <p id="problem" role="alert" hidden></p>
+  <section class="lead" aria-live="polite">
+    <p id="headline">Reading the warehouse data.</p>
+    <p id="subline"></p>
+  </section>
+
+  <section id="sheet" class="sheet" hidden aria-label="Dock sheet"></section>
+
+  <section class="numbers" id="numbers" aria-label="Numbers of the day"></section>
+
+  <div class="board">
+    <section class="panel changes" aria-labelledby="changes-title">
+      <h2 id="changes-title">What changed</h2>
+      <div id="changes"></div>
+    </section>
+
+    <div class="stack">
+      <section class="panel" aria-labelledby="lot-title">
+        <h2 id="lot-title">Which lot do I pick next?</h2>
+        <form id="lot-form">
+          <label for="item">Item</label>
+          <div class="row"><select id="item"></select><button type="submit">Find the lot</button></div>
+        </form>
+        <div id="lot" aria-live="polite"></div>
+      </section>
+      <section class="panel" aria-labelledby="supplier-title">
+        <h2 id="supplier-title">Who delivers on time?</h2>
+        <div id="suppliers"></div>
+      </section>
+      <section class="panel" aria-labelledby="revenue-title">
+        <h2 id="revenue-title">Revenue by basket</h2>
+        <div id="revenue"></div>
+      </section>
+    </div>
+
+    <div class="stack">
+      <section class="panel" aria-labelledby="air-title">
+        <h2 id="air-title">Damp air near the dock</h2>
+        <div id="air"></div>
+      </section>
+      <section class="panel" aria-labelledby="stock-title">
+        <h2 id="stock-title">What is left on the shelf?</h2>
+        <div id="stock"></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<dialog id="dialog" aria-labelledby="dialog-title">
+  <div class="dialog-head"><h2 id="dialog-title"></h2><button type="button" class="quiet" id="dialog-close">Close</button></div>
+  <div id="dialog-body"></div>
+</dialog>
+<div id="busy" hidden><p id="busy-text"></p></div>
+<div id="tip" role="status" hidden></div>
+<noscript>This page needs JavaScript. The same data is at api/v1/handover.</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>

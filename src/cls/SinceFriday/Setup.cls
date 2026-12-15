@@ -50,7 +50,7 @@ Parameter RESOURCES = "%DB_IRISSYS:R,%DB_IRISLIB:R,%DB_ENSLIB:R,%DB_IRISTEMP:RW,
 /// The page at /sincefriday/ and the API at /sincefriday/api. They open without a login, because the
 /// container only listens on this computer; with login = 1 they ask for an IRIS user. Either way the
 /// code runs with the role SinceFriday, not with %All.
-ClassMethod CreateWebApplications(web As %String = {..#WEB}, login As %Boolean = 0) As %Status
+ClassMethod CreateWebApplications(login As %Boolean = 0) As %Status
 {
 	set namespace = $namespace, status = $$$OK
 	set directory = $piece(##class(%SYS.Namespace).GetGlobalDest(namespace, "SinceFriday.ConfigD"), "^", 2)
@@ -67,8 +67,7 @@ ClassMethod CreateWebApplications(web As %String = {..#WEB}, login As %Boolean =
 		// 64 is no login, 32 is an IRIS user name and password.
 		set page("AuthEnabled") = $select(login: 32, 1: 64), page("CookiePath") = "/sincefriday/"
 		merge api = page
-		set page("Path") = web, page("ServeFiles") = 1, page("ServeFilesTimeout") = 60
-		set page("Description") = "Since Friday: the page"
+		set page("DispatchClass") = "SinceFriday.Web", page("Description") = "Since Friday: the page"
 		set api("DispatchClass") = "SinceFriday.API", api("Description") = "Since Friday: the API"
 		if ##class(Security.Applications).Exists("/sincefriday") $$$ThrowOnError(##class(Security.Applications).Delete("/sincefriday"))
 		if ##class(Security.Applications).Exists("/sincefriday/api") $$$ThrowOnError(##class(Security.Applications).Delete("/sincefriday/api"))
