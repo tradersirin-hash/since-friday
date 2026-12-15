@@ -25,6 +25,9 @@ Property peakHumidity As %Numeric(SCALE = 1);
 /// Hour of the peak.
 Property peakTime As %DateTime;
 
+/// A later forecast no longer shows this spell.
+Property withdrawn As %Boolean [ InitialExpression = 0 ];
+
 /// Day the forecast was issued.
 Property forecastIssued As %DateTime;
 

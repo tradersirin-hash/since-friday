@@ -33,14 +33,18 @@ ClassMethod LotState(expirationDate As %String) As %String
 	quit "Good"
 }
 
-/// A lot crosses the line when it could ship at the last close and cannot now, or can ship now and
-/// will not at the next opening. These are the lots worth an issue; older ones are known.
+/// Does the lot cross the shipping line on this watch? Worth an issue are lots that will cross it
+/// before the next working day and lots that crossed it since we started to look (setting
+/// watchFrom). The issue stays open until somebody moves the lot, so old news does not close itself.
 ClassMethod LotCrossing(expirationDate As %String) As %String
 {
+	if expirationDate = "" quit "No"
 	set today = ##class(SinceFriday.Clock).Today()
+	if ..DaysLeft(expirationDate, today) < 0 quit "No"
 	if ..LotState(expirationDate) = "Last day to ship" quit "Crosses before the next working day"
-	if ..CanShip(expirationDate, ##class(SinceFriday.Clock).Previous(today)), '..CanShip(expirationDate, today) quit "Crossed since the last working day"
-	quit "No"
+	if ..CanShip(expirationDate, today) quit "No"
+	if '..CanShip(expirationDate, $zdateh(##class(SinceFriday.Config).Get("watchFrom"), 3) - 1) quit "No"
+	quit $select(..CanShip(expirationDate, ##class(SinceFriday.Clock).Previous(today)): "Crossed since the last working day", 1: "Crossed earlier")
 }
 
 // ---------------------------------------------------------------- inbound trucks
@@ -104,9 +108,10 @@ ClassMethod OrderWaitsFor(orderUid As %String) As %String
 
 // ---------------------------------------------------------------- damp spells
 
-/// Past (ended before today) or Now or ahead. Only the second kind is worth an issue.
-ClassMethod SpellState(startTime As %String, endTime As %String) As %String
+/// Past (ended before today), Withdrawn, or Now or ahead. Only the last kind is worth an issue.
+ClassMethod SpellState(startTime As %String, endTime As %String, withdrawn As %Boolean = 0) As %String
 {
+	if withdrawn quit "Withdrawn"
 	quit $select(##class(SinceFriday.Clock).Day(endTime) < ##class(SinceFriday.Clock).Today(): "Past", 1: "Now or ahead")
 }
 

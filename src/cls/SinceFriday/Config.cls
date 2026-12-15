@@ -16,6 +16,7 @@ XData Defaults [ MimeType = application/json ]
 {
 [
   ["asOf", "2026-12-11", "Business date. The supplied data stops on Friday 11 December 2026."],
+  ["watchFrom", "2026-12-11", "Lots that were too old to ship before this day are known and raise no issue."],
   ["minDays", "21", "A lot must have this many days left before it expires, or it stays on the shelf."],
   ["boundary", "skip", "What to do with a lot that has exactly minDays left: skip or ship."],
   ["horizonDays", "7", "A part counts as short when an order due within this many days waits for it."],
@@ -47,11 +48,17 @@ ClassMethod Set(name As %String, value As %String) As %Status
 	}
 	if name = "boundary", value '= "skip", value '= "ship" quit $$$ERROR($$$GeneralError, "boundary must be skip or ship")
 	if name = "weatherSource", value '= "recorded", value '= "live" quit $$$ERROR($$$GeneralError, "weatherSource must be recorded or live")
-	if name = "asOf", $zdateh(value, 3, , , , , , , "") = "" quit $$$ERROR($$$GeneralError, "asOf must be a date such as 2026-12-11")
+	if (name = "asOf") || (name = "watchFrom"), $zdateh(value, 3, , , , , , , "") = "" quit $$$ERROR($$$GeneralError, name_" must be a date such as 2026-12-11")
 	set setting = ..%OpenId(name)
 	if '$isobject(setting) set setting = ..%New(), setting.name = name
 	set setting.value = value, setting.description = default.%Get(2)
 	quit setting.%Save()
+}
+
+ClassMethod Default(name As %String) As %String
+{
+	set default = ..FindDefault(name)
+	quit $select($isobject(default): default.%Get(1), 1: "")
 }
 
 ClassMethod FindDefault(name As %String) As %DynamicArray [ Private ]

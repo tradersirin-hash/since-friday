@@ -3,15 +3,20 @@
 Class SinceFriday.Setup [ Abstract, Final ]
 {
 
-/// Everything except the contest data: SCO custom objects, cubes, KPIs, production, web applications.
-ClassMethod Install() As %Status
+/// Folder with our own data set, see data/README.md.
+Parameter OWNDATA = "/opt/sincefriday/data/";
+
+/// Everything except the contest data: own data, SCO custom objects, cubes, KPIs, production.
+ClassMethod Install(ownData As %String = {..#OWNDATA}) As %Status
 {
 	set status = $$$OK
 	try {
+		do ..Step("Zones, care limits and bins", ..LoadOwnData(ownData))
 		do ..Step("Custom SCO objects", ..RegisterObjects())
 		do ..Step("Packing plan", ##class(SinceFriday.Plan).Rebuild())
 		do ..Step("Analytics cubes", ##class(SinceFriday.Analytics).BuildCubes())
 		do ..Step("Business KPIs", ##class(SinceFriday.Analytics).RegisterKPIs())
+		do ..Step("Weather and analysis in the SCO production", ..ExtendProduction())
 	} catch error {
 		set status = error.AsStatus()
 	}
@@ -33,6 +38,93 @@ ClassMethod RegisterObjects() As %Status
 	set status = $$$OK
 	do ##class(SC.Core.API.Data.CustomObjectApiImpl).RefreshCustomDataObjectApi(.status)
 	quit status
+}
+
+/// Items we add to SCO's default production: name, class, seconds between calls (services only).
+XData ProductionItems [ MimeType = application/json ]
+{
+[
+  ["Since Friday Weather", "SinceFriday.Weather.Service", 3600],
+  ["Since Friday Weather Process", "SinceFriday.Weather.Process", ""],
+  ["Since Friday Truck Analysis", "SinceFriday.Analysis.Truck", ""],
+  ["Since Friday Lot Analysis", "SinceFriday.Analysis.Lot", ""],
+  ["Since Friday Damp Analysis", "SinceFriday.Analysis.Damp", ""]
+]
+}
+
+/// Add our items to SCO's default production in one go. SCO's own AddBusinessItem restarts the
+/// production after every single item, and quick restarts in a row can leave it half stopped.
+ClassMethod ExtendProduction() As %Status
+{
+	set status = $$$OK
+	try {
+		set name = "SC.Core.BP.SCDefaultProduction"
+		set production = ##class(Ens.Config.Production).%OpenId(name)
+		if '$isobject(production) $$$ThrowStatus($$$ERROR($$$GeneralError, "Production "_name_" is missing"))
+		set xdata = ##class(%Dictionary.CompiledXData).%OpenId($classname()_"||ProductionItems")
+		set iterator = ##class(%DynamicAbstractObject).%FromJSON(xdata.Data).%GetIterator()
+		while iterator.%GetNext(.index, .row) {
+			set item = production.FindItemByConfigName(row.%Get(0))
+			if '$isobject(item) {
+				set item = ##class(Ens.Config.Item).%New()
+				set item.Name = row.%Get(0)
+				do production.Items.Insert(item)
+			}
+			set item.ClassName = row.%Get(1), item.Category = "Since Friday", item.PoolSize = 1, item.Enabled = 1
+			if row.%Get(2) '= "" {
+				do item.Settings.Clear()
+				set setting = ##class(Ens.Config.Setting).%New()
+				set setting.Target = "Adapter", setting.Name = "CallInterval", setting.Value = row.%Get(2)
+				do item.Settings.Insert(setting)
+			}
+		}
+		$$$ThrowOnError(production.%Save())
+		$$$ThrowOnError(production.SaveToClass())
+		if ##class(Ens.Director).IsProductionRunning() $$$ThrowOnError(##class(Ens.Director).UpdateProduction(30))
+	} catch error {
+		set status = error.AsStatus()
+	}
+	quit status
+}
+
+// ---------------------------------------------------------------- own data
+
+/// Load zones, care limits and the bin of every lot. Safe to run again after a file changed.
+ClassMethod LoadOwnData(directory As %String) As %Status
+{
+	set status = $$$OK
+	try {
+		set directory = ##class(%File).NormalizeDirectory(directory)
+		do ..LoadOwnFiles(directory)
+	} catch error {
+		set status = error.AsStatus()
+	}
+	quit status
+}
+
+ClassMethod LoadOwnFiles(directory As %String) [ Language = python, Private ]
+{
+    import csv
+    from pathlib import Path
+
+    import iris
+
+    def rows(name):
+        with open(Path(directory) / name, encoding="utf-8-sig", newline="") as handle:
+            yield from csv.DictReader(handle)
+
+    for row in rows("zones.csv"):
+        iris.sql.exec(
+            "INSERT OR UPDATE INTO SinceFriday.Zone (code, name, outsideAir, note) VALUES (?, ?, ?, ?)",
+            row["zone"], row["name"], 1 if row["outside_air"] == "yes" else 0, row["note"],
+        )
+    for row in rows("care.csv"):
+        iris.sql.exec(
+            "INSERT OR UPDATE INTO SinceFriday.Care (productId, maxHumidity, effect) VALUES (?, ?, ?)",
+            row["part"], float(row["max_humidity"]), row["above_it"],
+        )
+    for row in rows("putaway.csv"):
+        iris.sql.exec("UPDATE SC_Data.ProductInventory SET locationNumber = ? WHERE uid = ?", row["bin"], row["lot"])
 }
 
 // ---------------------------------------------------------------- contest data

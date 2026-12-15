@@ -1,0 +1,6 @@
+zone,name,outside_air,note
+DOCK,Dock floor,yes,Pallets waiting beside the four dock doors
+A,Aisle A,yes,First aisle behind the dock doors
+B,Aisle B,no,Inner aisle with strip curtains
+C,Aisle C,no,Inner aisle against the back wall
+DRY,Dry room,no,Closed room with a dehumidifier

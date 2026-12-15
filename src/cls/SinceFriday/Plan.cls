@@ -11,6 +11,7 @@ ClassMethod Rebuild() As %Status
 	try {
 		&sql(DELETE FROM SinceFriday.OrderPlan)
 		&sql(DELETE FROM SinceFriday.ShortPart)
+		&sql(DELETE FROM SinceFriday.TruckEffect)
 		set today = ##class(SinceFriday.Clock).Today()
 		do ..Calculate(today, ##class(SinceFriday.Config).Get("minDays"), ##class(SinceFriday.Config).Get("boundary"), today + ##class(SinceFriday.Config).Get("horizonDays"), ##class(SinceFriday.Config).Get("location"))
 		tcommit
@@ -79,6 +80,27 @@ ClassMethod Calculate(today As %Integer, minDays As %Integer, boundary As %Strin
         iris.sql.exec(
             "INSERT INTO SinceFriday.ShortPart (productId, onShelf, needed, ordersWaiting, ordersDueSoon) VALUES (?, ?, ?, ?, ?)",
             part, gap["on_shelf"], gap["needed"], len(gap["waiting"]), soon,
+        )
+
+    # What would each truck on the road change? Its goods count as fresh: the shipment lines have no expiry date.
+    trucks = defaultdict(list)
+    for truck, part, quantity in iris.sql.exec(
+        "SELECT s.uid, l.productId, l.quantityShipped FROM SC_Data.SupplyShipment s "
+        "JOIN SC_Data.SupplyShipmentLine l ON l.supplyShipmentId = s.uid "
+        "WHERE s.actualTimeOfArrival IS NULL AND s.destinationLocationId = ?",
+        location,
+    ):
+        trucks[truck].append((part, "truck " + truck, None, float(quantity)))
+    waiting = [uid for uid, plan in plans.items() if not plan["ready"]]
+    for truck, load in trucks.items():
+        if not any(part in shortages for part, _lot, _day, _quantity in load):
+            continue
+        after, _ = allocate(list(orders.values()), recipes, lots + load)
+        released = [uid for uid in waiting if after[uid]["ready"]]
+        iris.sql.exec(
+            "INSERT INTO SinceFriday.TruckEffect (shipmentUid, ordersReleased, releasedDueSoon, valueReleased) VALUES (?, ?, ?, ?)",
+            truck, len(released), sum(1 for uid in released if orders[uid][1] <= int(horizon)),
+            round(sum(value[uid] for uid in released), 2),
         )
 }
 
