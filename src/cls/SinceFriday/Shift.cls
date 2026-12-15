@@ -77,7 +77,11 @@ ClassMethod PauseMasterTask() As %Status
 {
 	set task = ..MasterTask()
 	if task = "" quit $$$OK
-	set status = ##class(%SYS.Task).Suspend(task, 1)
+	// Suspend waits ten seconds at most for a run that is going on, so ask again.
+	for i = 1:1:9 {
+		set status = ##class(%SYS.Task).Suspend(task, 1)
+		if $$$ISOK(status) quit
+	}
 	if $$$ISERR(status) quit status
 	for i = 1:1:150 {
 		set running = ""

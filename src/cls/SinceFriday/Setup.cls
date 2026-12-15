@@ -240,10 +240,16 @@ ClassMethod LoadContestData(directory As %String) As %Status
 		}
 		// The loader cannot run twice: every row would fail on its unique key, very slowly.
 		if $$$ISOK(..CheckContestData()) quit
+		do ##class(SinceFriday.Shift).PauseMasterTask()
 		$$$ThrowOnError(##class(SC.Core.Util.DataLoader).LoadData(directory))
 		do ..LoadRecipes(directory_"BOM.csv")
 		do ..LoadCoordinates(directory_"supplyShipments.csv")
 		$$$ThrowOnError(..CheckContestData())
+		// SCO's minute task now fills SCO's own cubes, which takes half a minute the first time. Nobody
+		// should have to wait for that on the page.
+		set start = $zhorolog
+		$$$ThrowOnError(##class(SC.Tasks.MasterTask).%New().OnTask())
+		write !, "SCO has read the new data in ", $number($zhorolog - start, 1), " s", !
 	} catch error {
 		set status = error.AsStatus()
 	}
