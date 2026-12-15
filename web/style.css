@@ -110,7 +110,7 @@ main { max-width: 1760px; margin: 0 auto; padding: 18px 24px 40px; display: grid
 .issue .todo::after { content: "\203A"; display: inline-block; margin-left: 8px; transition: transform .15s; }
 .issue[open] .todo::after { transform: rotate(90deg); }
 .issue .detail { grid-column: 1 / -1; font-size: 13px; color: var(--ink-2); }
-.issue .why { color: var(--ink); }
+.issue .why { display: block; color: var(--ink); }
 .more { padding: 4px 4px 16px; display: grid; gap: 12px; }
 .more p { max-width: 75ch; }
 .options { list-style: none; display: grid; gap: 8px; }
@@ -157,6 +157,10 @@ dialog::backdrop { background: rgba(10, 20, 15, .45); }
 .rule { display: grid; grid-template-columns: minmax(0, 1fr) 190px auto; gap: 4px 10px; align-items: end; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .rule p { grid-column: 1 / -1; font-size: 13px; color: var(--ink-2); } .rule label { align-self: center; color: var(--ink); font-size: 15px; }
 .line { display: grid; grid-template-columns: minmax(0, 1fr) 90px 150px; gap: 8px; align-items: end; }
+.print { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.print > .widgets, .print > p { grid-column: 1 / -1; } .widgets { display: grid; gap: 6px; }
+.widgets .line { grid-template-columns: minmax(0, 1fr) 150px; align-items: center; } .widgets label { color: var(--ink); font-size: 15px; }
+#dialog-body > h3 { font-size: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 #busy { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(10, 20, 15, .35); }
 #busy p { padding: 14px 22px; border-radius: 8px; background: var(--surface); font-weight: 600; box-shadow: 0 8px 30px rgba(0, 0, 0, .25); }
 
@@ -171,7 +175,7 @@ dialog::backdrop { background: rgba(10, 20, 15, .45); }
   .board, .board > .stack:last-child { grid-template-columns: minmax(0, 1fr); }
   .numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .issue > summary { grid-template-columns: minmax(0, 1fr); } .issue .todo { text-align: left; order: 3; }
-  .rule, .line { grid-template-columns: minmax(0, 1fr); }
+  .rule, .line, .print, .widgets .line { grid-template-columns: minmax(0, 1fr); }
   button, .button, select, input { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

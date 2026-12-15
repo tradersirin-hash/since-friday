@@ -146,6 +146,18 @@ ClassMethod Spell(uid As %String) As %DynamicObject
 
 // ---------------------------------------------------------------- small helpers
 
+/// "1,560"
+ClassMethod Count(number As %Integer) As %String
+{
+	quit $fnumber(number, ",")
+}
+
+/// "1 day", "1,560 lots"
+ClassMethod Plural(number As %Integer, noun As %String) As %String
+{
+	quit $fnumber(number, ",")_" "_noun_$select(number = 1: "", 1: "s")
+}
+
 /// "12 Dec"
 ClassMethod ShortDate(day As %Integer) As %String
 {

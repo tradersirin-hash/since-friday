@@ -55,23 +55,23 @@ ClassMethod Phrase(row As %DynamicObject)
 		if 'facts.%IsDefined("load") set row.title = "Truck "_facts.ref quit
 		set first = facts.load.%Get(0)
 		do row.%Set("bookable", facts.state '= "Delivered", "boolean")
-		set row.title = "Truck with "_first.quantity_" x "_first.name_" is missing"
-		set row.detail = facts.supplier_", due "_facts.dueName_$select(facts.%IsDefined("kmLeft"): ", last seen "_facts.kmLeft_" km away", 1: "")
+		set row.title = "Truck with "_##class(SinceFriday.Facts).Count(first.quantity)_" x "_first.name_" is missing"
+		set row.detail = facts.supplier_", due "_facts.dueName_$select(facts.%IsDefined("kmLeft"): ", last seen "_##class(SinceFriday.Facts).Count(facts.kmLeft)_" km away", 1: "")
 		set weight = 1000 + (facts.releasedDueSoon * 10) - $select(facts.%IsDefined("kmLeft"): facts.kmLeft / 10, 1: 100)
 	} elseif row.type = "ProductInventory" {
 		if 'facts.%IsDefined("name") set row.title = "Lot "_facts.ref quit
 		if facts.situation = "too late" {
-			set row.title = facts.quantity_" x "_facts.name_": too old to ship"
+			set row.title = ##class(SinceFriday.Facts).Count(facts.quantity)_" x "_facts.name_": too old to ship"
 			set weight = 200
 		} else {
-			set row.title = facts.quantity_" x "_facts.name_": last day to ship"
+			set row.title = ##class(SinceFriday.Facts).Count(facts.quantity)_" x "_facts.name_": last day to ship"
 			set weight = 800 + facts.orders
 		}
-		set row.detail = "Bin "_facts.bin_", expires "_facts.expiresName_", "_facts.daysLeft_" days left"
+		set row.detail = "Bin "_facts.bin_", expires "_facts.expiresName_", "_##class(SinceFriday.Facts).Plural(facts.daysLeft, "day")_" left"
 	} elseif row.type = "DampSpell" {
 		if 'facts.%IsDefined("startName") set row.title = "Damp spell" quit
 		set row.title = $select(facts.situation = "now": "Damp air in the warehouse since ", 1: "Damp air comes in on ")_facts.startName
-		set row.detail = facts.hours_" hours, up to "_facts.peak_"% near the dock; "_facts.lotCount_" lots in the way"
+		set row.detail = ##class(SinceFriday.Facts).Plural(facts.hours, "hour")_", up to "_facts.peak_"% near the dock; "_##class(SinceFriday.Facts).Plural(facts.lotCount, "lot")_" in the way"
 		set weight = 900 + $select(facts.situation = "now": 100, 1: 0)
 	}
 	do row.%Set("weight", $number(weight, 1), "number")

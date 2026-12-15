@@ -18,6 +18,9 @@ XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
 <Routes>
 <Route Url="/v1/lots/next" Method="GET" Call="NextLot"/>
 <Route Url="/v1/handover" Method="GET" Call="GetHandover"/>
+<Route Url="/v1/handover.pdf" Method="GET" Call="PrintHandover"/>
+<Route Url="/v1/dashboards" Method="GET" Call="GetDashboards"/>
+<Route Url="/v1/dashboards.pdf" Method="GET" Call="PrintDashboards"/>
 <Route Url="/v1/suppliers" Method="GET" Call="GetSuppliers"/>
 <Route Url="/v1/orders" Method="GET" Call="GetOrders"/>
 <Route Url="/v1/issues" Method="GET" Call="GetIssues"/>
@@ -55,6 +58,31 @@ ClassMethod NextLot() As %Status
 ClassMethod GetHandover() As %Status
 {
 	quit ..Answer(##class(SinceFriday.Handover).Today())
+}
+
+ClassMethod PrintHandover() As %Status
+{
+	set status = ##class(SinceFriday.Sheet).Handover(..Query("paper", "a4"), .pdf)
+	quit ..Paper(status, pdf, "handover-"_##class(SinceFriday.Clock).TodayText())
+}
+
+ClassMethod GetDashboards() As %Status
+{
+	quit ..Answer(##class(SinceFriday.Sheet).Dashboards())
+}
+
+ClassMethod PrintDashboards() As %Status
+{
+	set status = ##class(SinceFriday.Sheet).Print(..Query("name", "Since Friday/Warehouse"), ..Query("layout", "screen"), ..Query("sheets"), ..Query("paper", "a4"), ..Query("orientation", "landscape"), .pdf)
+	quit ..Paper(status, pdf, "dashboard-"_##class(SinceFriday.Clock).TodayText())
+}
+
+ClassMethod Paper(status As %Status, pdf As %Stream.TmpBinary, name As %String) As %Status [ Private ]
+{
+	if $$$ISERR(status) quit ..Fail(400, $system.Status.GetErrorText(status))
+	set %response.ContentType = "application/pdf", %response.CharSet = "", %response.NoCharSetConvert = 1
+	do %response.SetHeader("Content-Disposition", "inline; filename="_name_".pdf")
+	quit pdf.OutputToDevice()
 }
 
 ClassMethod GetSuppliers() As %Status
@@ -152,9 +180,10 @@ ClassMethod Health() As %Status
 
 // ---------------------------------------------------------------- helpers
 
-ClassMethod Query(name As %String) As %String [ Private ]
+ClassMethod Query(name As %String, default As %String = "") As %String [ Private ]
 {
-	quit $get(%request.Data(name, 1))
+	set value = $get(%request.Data(name, 1))
+	quit $select(value = "": default, 1: value)
 }
 
 ClassMethod Body() As %DynamicObject [ Private ]

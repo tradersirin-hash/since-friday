@@ -10,8 +10,8 @@ XData BPL [ XMLNamespace = "http://www.intersystems.com/bpl" ]
 <code name='Cause and impact' xpos='200' ypos='350' >
 <![CDATA[
 	set facts = context.Facts()
-	set cause = "Mild, wet air from "_facts.startName_" to "_facts.endName_" ("_facts.hours_" hours). At the temperature near the dock doors it reaches "_facts.peak_"% humidity."
-	set impact = facts.lotCount_" lots ("_facts.units_" units, "_context.Money(facts.value)_") lie where the outside air reaches them and tolerate less than that."
+	set cause = "Mild, wet air from "_facts.startName_" to "_facts.endName_" ("_##class(SinceFriday.Facts).Plural(facts.hours, "hour")_"). At the temperature near the dock doors it reaches "_facts.peak_"% humidity."
+	set impact = ##class(SinceFriday.Facts).Plural(facts.lotCount, "lot")_" ("_##class(SinceFriday.Facts).Count(facts.units)_" units, "_context.Money(facts.value)_") lie where the outside air reaches them and tolerate less than that."
 	do context.Explain(cause, impact)
 ]]></code>
 <if name='Is anything in the way?' condition='context.Facts().lotCount>0' xpos='200' ypos='450' xend='200' yend='750' >
@@ -20,7 +20,7 @@ XData BPL [ XMLNamespace = "http://www.intersystems.com/bpl" ]
 <![CDATA[
 	set facts = context.Facts(), first = facts.lots.%Get(0)
 	set when = $select(facts.situation = "now": "now", 1: "before "_facts.startName)
-	do context.Option("Move "_facts.lotCount_" lots "_when, "From the dock floor and aisle A to aisle B, C or the dry room. Start with "_first.name_" in "_first.bin_": "_$zconvert($extract(first.effect), "L")_$extract(first.effect, 2, *)_".", 1, 0, facts.lotCount * 0.25)
+	do context.Option("Move "_##class(SinceFriday.Facts).Plural(facts.lotCount, "lot")_" "_when, "From the dock floor and aisle A to aisle B, C or the dry room. Start with "_first.name_" in "_first.bin_": "_$zconvert($extract(first.effect), "L")_$extract(first.effect, 2, *)_".", 1, 0, facts.lotCount * 0.25)
 	do context.Option("Keep the dock doors shut", "Unload one truck at a time from "_facts.startName_" to "_facts.endName_". Slower, and the stock stays where it is.", 0, 0, facts.hours)
 ]]></code>
 </true>

@@ -25,7 +25,29 @@ ClassMethod Today() As %DynamicObject
 	set page.trucks = ..Trucks(today, next, previous)
 	set page.weather = ..Weather(today)
 	set page.items = ##class(SinceFriday.Lots).Items()
+	set page.headline = ..Headline(page)
 	quit page
+}
+
+/// The answer to "how bad is it?" in two sentences.
+ClassMethod Headline(page As %DynamicObject) As %String
+{
+	set changes = page.changes, due = page.numbers.dueNow
+	if $isobject(page.previous) {
+		set said = ""
+		if changes.new.%Size() set said = said_$listbuild(##class(SinceFriday.Facts).Plural(changes.new.%Size(), "new problem"))
+		if changes.worse.%Size() set said = said_$listbuild(changes.worse.%Size()_" got worse")
+		if changes.cleared.%Size() set said = said_$listbuild(changes.cleared.%Size()_" cleared")
+		if changes.done.%Size() set said = said_$listbuild(changes.done.%Size()_" done")
+		set first = $select(said = "": "Nothing changed since "_page.previous.name_".", 1: "Since "_page.previous.name_": "_$listtostring(said, ", ")_".")
+	} else {
+		set first = ##class(SinceFriday.Facts).Plural(changes.open.%Size(), "open problem")_" before you go home."
+	}
+	set blocked = due.whole - due.part
+	if blocked = 0 quit first_" All "_due.whole_" orders due by today can be packed."
+	set scarce = "", iterator = page.shortParts.%GetIterator()
+	if iterator.%GetNext(.index, .part), part.ordersDueSoon > 0 set scarce = ": not enough "_part.name
+	quit first_" "_due.part_" of "_due.whole_" orders due by today can be packed, "_blocked_" cannot"_scarce_"."
 }
 
 ClassMethod Day(day As %Integer) As %DynamicObject

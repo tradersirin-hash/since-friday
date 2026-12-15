@@ -52,27 +52,6 @@ function complain(error) {
 
 // ---------------------------------------------------------------- the sentence at the top
 
-function headline() {
-  const { changes, numbers, previous, shortParts } = page;
-  const due = numbers.dueNow, waiting = due.whole - due.part;
-  let first;
-  if (previous) {
-    const said = [];
-    if (changes.new.length) said.push(plural(changes.new.length, "new problem"));
-    if (changes.worse.length) said.push(`${changes.worse.length} got worse`);
-    if (changes.cleared.length) said.push(`${changes.cleared.length} cleared`);
-    if (changes.done.length) said.push(`${changes.done.length} done`);
-    first = said.length ? `Since ${previous.name}: ${said.join(", ")}.` : `Nothing changed since ${previous.name}.`;
-  } else {
-    first = `${plural(changes.open.length, "open problem")} before you go home.`;
-  }
-  const scarce = shortParts.find((part) => part.ordersDueSoon > 0);
-  const second = waiting
-    ? `${due.part} of ${due.whole} orders due by today can be packed, ${waiting} cannot${scarce ? `: not enough ${scarce.name}` : ""}.`
-    : `All ${due.whole} orders due by today can be packed.`;
-  return `${first} ${second}`;
-}
-
 function subline() {
   const { trucks, next, previous, weather } = page;
   const said = [];
@@ -163,7 +142,7 @@ function issueRow(issue, group) {
     h("summary", {},
       h("span", { class: "title" }, issue.title),
       h("span", { class: "todo" }, todo),
-      h("span", { class: "detail" }, issue.detail, issue.why ? h("span", { class: "why" }, ` ${issue.why}`) : null, issue.note ? ` ${issue.note}` : null)),
+      h("span", { class: "detail" }, issue.detail, issue.why ? h("span", { class: "why" }, issue.why) : null, issue.note ? ` ${issue.note}` : null)),
     h("div", { class: "more" },
       analysis.cause ? h("p", {}, analysis.cause) : null,
       analysis.impact ? h("p", {}, analysis.impact) : null,
@@ -283,7 +262,7 @@ async function findLot() {
 
 function renderSuppliers() {
   put($("suppliers"), 
-    h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Supplier"), h("th", { style: "width:26%" }, ""), h("th", { class: "n" }, "On the day we asked for"), h("th", { class: "n" }, "On the day they promised"))),
+    h("table", { class: "fixed" }, h("thead", {}, h("tr", {}, h("th", { style: "width:34%" }, "Supplier"), h("th", {}, ""), h("th", { class: "n", style: "width:19%" }, "Day we asked for"), h("th", { class: "n", style: "width:19%" }, "Day they promised"))),
       h("tbody", {}, page.suppliers.map((row) => h("tr", {}, h("td", {}, row.name),
         h("td", {}, h("div", { class: "meter" }, h("div", { class: "bar", style: `width:${row.onTime.value}%` }), h("div", { class: "bar quiet", style: `width:${row.onPromise.value}%` }))),
         h("td", { class: "n" }, `${row.onTime.value.toFixed(1)}%`), h("td", { class: "n" }, `${row.onPromise.value.toFixed(1)}%`))))),
@@ -301,8 +280,7 @@ function renderAir() {
     h("p", { class: "legend" }, h("span", {}, h("i"), `Inside, at ${weather.indoorTemperature} °C`), h("span", {}, h("i", { class: "quiet" }), "Outside"), h("span", {}, `Dashed: limit, ${weather.limit}%`)),
     humidity(weather),
     h("p", {}, spell ? `Above the limit from ${moment(spell.start)} to ${moment(spell.end)}.` : "The stock stays dry in this forecast."),
-    h("p", { class: "note" }, "The air outside is damp on most winter days and dries when it warms up. Only mild, wet air is a danger, so the inside value decides."),
-    h("p", { class: "note" }, `Forecast of ${shortDay(weather.issued)}. ${weather.source}. Weather data by Open-Meteo.com (CC BY 4.0).`),
+    h("p", { class: "note" }, `Cold outdoor air dries when it warms up, so the inside value decides. Forecast of ${shortDay(weather.issued)}. ${weather.source}. Weather data by Open-Meteo.com (CC BY 4.0).`),
     weather.error ? h("p", { class: "note" }, `The last update failed, this is the forecast before it. ${weather.error}`) : null);
 }
 
@@ -349,6 +327,48 @@ async function settings() {
   }
 }
 
+/** The handover, or any IRIS BI dashboard with the widgets on the sheets you want. */
+async function print() {
+  try {
+    const boards = await call("dashboards");
+    const pick = (id, choices, value) => {
+      const field = h("select", { id }, choices.map(([key, text]) => h("option", { value: key }, text)));
+      field.value = value ?? choices[0][0];
+      return field;
+    };
+    const board = pick("print-board", boards.map((row) => [row.name, row.title]), "Since Friday/Warehouse");
+    const layout = pick("print-layout", [["screen", "One sheet, as on screen"], ["pages", "One sheet per widget, with all numbers"], ["own", "I choose the sheets"]]);
+    const paper = pick("print-paper", [["a4", "A4"], ["letter", "Letter"], ["a3", "A3"]]);
+    const turn = pick("print-turn", [["landscape", "Landscape"], ["portrait", "Portrait"]]);
+    const widgets = h("div", { class: "widgets" });
+    const show = () => {
+      const list = boards.find((row) => row.name === board.value).widgets, own = layout.value === "own";
+      widgets.hidden = !own;
+      put(widgets, ...list.map((widget, index) => h("div", { class: "line" }, h("label", { for: `sheet-${index}` }, widget.title),
+        Object.assign(pick(`sheet-${index}`, [...list.map((_, number) => [String(number + 1), `Sheet ${number + 1}`]), ["", "Leave out"]], "1"), { name: widget.name }))));
+    };
+    const field = (text, control) => h("div", {}, h("label", { for: control.id }, text), control);
+    board.onchange = layout.onchange = show;
+    show();
+    openDialog("Print",
+      h("p", {}, "The handover: what changed, with a box to tick on every line, then the dashboard."),
+      h("p", {}, h("a", { class: "button", href: `${API}handover.pdf`, target: "_blank", rel: "noopener" }, "Open the handover")),
+      h("h3", {}, "Any IRIS BI dashboard"),
+      h("form", { class: "print", onsubmit: (event) => {
+        event.preventDefault();
+        const wish = new URLSearchParams({ name: board.value, paper: paper.value, orientation: turn.value });
+        if (layout.value === "own") {
+          const sheets = [];
+          for (const { value, name } of widgets.querySelectorAll("select")) if (value) (sheets[value] ??= []).push(name);
+          wish.set("sheets", sheets.filter(Boolean).map((sheet) => sheet.join(",")).join(";"));
+        } else wish.set("layout", layout.value);
+        open(`${API}dashboards.pdf?${wish}`, "_blank", "noopener");
+      } }, field("Dashboard", board), field("Sheets", layout), field("Paper", paper), field("Direction", turn), widgets, h("p", {}, h("button", { class: "quiet" }, "Open the dashboard as a PDF"))));
+  } catch (error) {
+    complain(error);
+  }
+}
+
 // ---------------------------------------------------------------- page
 
 const workday = (date, step) => {
@@ -373,7 +393,7 @@ async function load() {
   $("back").onclick = () => moveTo(before);
   $("forward").textContent = `${named(after)} ›`;
   $("forward").onclick = () => moveTo(after);
-  $("headline").textContent = headline();
+  $("headline").textContent = page.headline;
   $("subline").textContent = subline();
   renderNumbers(); renderChanges(); renderSheet(); renderItems(); renderSuppliers(); renderAir(); renderStock(); renderRevenue();
   $("main").setAttribute("aria-busy", "false");
@@ -382,6 +402,7 @@ async function load() {
 $("lot-form").addEventListener("submit", (event) => { event.preventDefault(); findLot(); });
 $("item").addEventListener("change", findLot);
 $("open-settings").addEventListener("click", settings);
+$("open-print").addEventListener("click", print);
 $("dialog-close").addEventListener("click", () => $("dialog").close());
 $("dialog").addEventListener("click", (event) => { if (event.target === $("dialog")) $("dialog").close(); });
 load().catch(complain);

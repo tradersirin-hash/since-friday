@@ -5,9 +5,9 @@ Class SinceFriday.Cube.Lots Extends %DeepSee.CubeDefinition [ DependsOn = (SC.Da
 XData Cube [ XMLNamespace = "http://www.intersystems.com/deepsee" ]
 {
 <cube name="SinceFridayLots" displayName="Since Friday: lots on the shelf" sourceClass="SC.Data.ProductInventory" countMeasureName="%COUNT" defaultListing="Lots">
-  <measure name="quantity" displayName="Units" aggregate="SUM" type="number" sourceProperty="quantity"/>
+  <measure name="quantity" displayName="Units" aggregate="SUM" type="number" formatString="#,##0" sourceProperty="quantity"/>
   <measure name="value" displayName="Value at purchase cost (USD)" aggregate="SUM" type="number" sourceExpression="%source.quantity*##class(SinceFriday.Rules).UnitCost(%source.productId)" formatString="#,##0.00;"/>
-  <measure name="stuck" displayName="Units that cannot ship" aggregate="SUM" type="number" sourceExpression="$select(##class(SinceFriday.Rules).CanShip(%source.expirationDate,##class(SinceFriday.Clock).Today()):0,1:%source.quantity)"/>
+  <measure name="stuck" displayName="Units that cannot ship" aggregate="SUM" type="number" formatString="#,##0" sourceExpression="$select(##class(SinceFriday.Rules).CanShip(%source.expirationDate,##class(SinceFriday.Clock).Today()):0,1:%source.quantity)"/>
   <dimension name="product" displayName="Item" hasAll="false">
     <hierarchy name="H1"><level name="name" displayName="Item" sourceExpression="##class(SinceFriday.Rules).ProductName(%source.productId)" nullReplacement="Unknown"/></hierarchy>
   </dimension>
