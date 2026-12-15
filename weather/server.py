@@ -6,7 +6,8 @@ access and gives the same answer every time.
     GET /v1/forecast?latitude=40.26&longitude=-76.80&hourly=dew_point_2m&issued=2026-12-11
     GET /health
 
-`issued` is the only addition to the real API: the day the forecast was made.
+`issued` is the only addition to the real API: the day the forecast was made. A day without a
+recording gets the latest one before it, and the answer says which.
 Set WEATHER_FAIL=1 to answer 503, to see what the warehouse page does without weather.
 """
 import json
@@ -20,11 +21,11 @@ RECORDED = Path(__file__).with_name("recorded") / "harrisburg-2026-12.json"
 
 def forecast(recorded: dict, query: dict) -> tuple[int, dict]:
     """Return (status, body) for a forecast request."""
-    issued = query.get("issued", [max(recorded["issued"])])[0]
-    block = recorded["issued"].get(issued)
-    if block is None:
-        days = ", ".join(sorted(recorded["issued"]))
-        return 400, {"error": True, "reason": f"No recorded forecast issued on {issued}. Available: {days}"}
+    asked = query.get("issued", [max(recorded["issued"])])[0]
+    issued = max((day for day in recorded["issued"] if day <= asked), default=None)
+    if issued is None:
+        return 400, {"error": True, "reason": f"The first recorded forecast is of {min(recorded['issued'])}"}
+    block = recorded["issued"][issued]
     wanted = [name for part in query.get("hourly", []) for name in part.split(",") if name]
     unknown = [name for name in wanted if name not in block or name == "time"]
     if unknown:
@@ -32,6 +33,7 @@ def forecast(recorded: dict, query: dict) -> tuple[int, dict]:
     units = recorded["meta"]["hourly_units"]
     return 200, {
         **recorded["meta"],
+        "issued": issued,
         "hourly_units": {name: units[name] for name in ["time", *wanted]},
         "hourly": {name: block[name] for name in ["time", *wanted]},
     }

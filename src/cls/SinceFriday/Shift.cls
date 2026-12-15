@@ -11,7 +11,7 @@ Property previous As %Date;
 /// UTC
 Property openedAt As %TimeStamp;
 
-/// JSON object: issue uid → what the issue said when the day was left.
+/// JSON object: what the issue is about (SinceFriday.Issues.Key) → what it said when the day was left.
 Property issues As %Stream.GlobalCharacter;
 
 /// JSON: the headline numbers when the day was left.
@@ -22,7 +22,8 @@ Index dayIndex On day [ IdKey, Unique ];
 /// KPIs that raise issues.
 Parameter ISSUEKPIS = "SinceFridayTruckMissing,SinceFridayLotCrossing,SinceFridayDampSpell";
 
-/// Open the given day (YYYY-MM-DD). Opening the current day again refreshes it.
+/// Open the given day (YYYY-MM-DD). Opening the current day again refreshes it, an earlier day
+/// forgets what was done after it.
 ClassMethod MoveTo(date As %String) As %Status
 {
 	set status = ..Begin() quit:$$$ISERR(status) status
@@ -30,12 +31,14 @@ ClassMethod MoveTo(date As %String) As %Status
 		set from = ##class(SinceFriday.Clock).Today(), to = $zdateh(date, 3, , , , , , , "")
 		if to = "" $$$ThrowStatus($$$ERROR($$$GeneralError, "Not a date: "_date))
 		if '##class(SinceFriday.Clock).IsWorkingDay(to) $$$ThrowStatus($$$ERROR($$$GeneralError, "Sam is off on "_##class(SinceFriday.Clock).DayName(to)))
-		if to '= from do ..Leave(from)
+		if from < to do ..Leave(from)
+		if from > to do ..Rewind(to)
 
 		$$$ThrowOnError(##class(SinceFriday.Config).Set("asOf", date))
 		set shift = ..%OpenId(to)
 		if '$isobject(shift) set shift = ..%New(), shift.day = to
-		if to '= from set shift.previous = $select(from < to: from, 1: "")
+		if from < to set shift.previous = from
+		if from > to set shift.previous = ..LastBefore(to)
 		if (to '= from) || (shift.openedAt = "") set shift.openedAt = $zdatetime($ztimestamp, 3)
 		$$$ThrowOnError(shift.%Save())
 		// Without weather the rest of the page still works; Weather.Status keeps the reason.
@@ -184,7 +187,7 @@ ClassMethod Leave(day As %Integer)
 	if '$isobject(shift) set shift = ..%New(), shift.day = day, shift.openedAt = $zdatetime($ztimestamp, 3)
 	set issues = {}
 	set iterator = ##class(SinceFriday.Issues).List("open").%GetIterator()
-	while iterator.%GetNext(.index, .issue) { do issues.%Set(issue.uid, issue) }
+	while iterator.%GetNext(.index, .issue) { do issues.%Set(##class(SinceFriday.Issues).Key(issue), issue) }
 	do shift.issues.Clear(), issues.%ToJSON(shift.issues)
 	do shift.numbers.Clear(), ##class(SinceFriday.Issues).Numbers().%ToJSON(shift.numbers)
 	$$$ThrowOnError(shift.%Save())
@@ -205,25 +208,9 @@ ClassMethod Reset() As %Status
 {
 	set status = ..Begin() quit:$$$ISERR(status) status
 	try {
-		set kpis = $listfromstring(..#ISSUEKPIS)
-		&sql(DECLARE ours CURSOR FOR SELECT %ID INTO :id FROM SC_Data.Issue WHERE triggerType = 'KPI' AND triggerObjectId %INLIST :kpis)
-		&sql(OPEN ours)
-		for {
-			&sql(FETCH ours)
-			quit:SQLCODE
-			set ids(id) = ""
-		}
-		&sql(CLOSE ours)
-		set id = ""
-		for {
-			set id = $order(ids(id)) quit:id=""
-			&sql(DELETE FROM SC_Core_Data_Internal.IssueAnalysis WHERE issueId = :id)
-			&sql(DELETE FROM SC_Data.Issue WHERE %ID = :id)
-		}
+		do ..Rewind(0)
 		&sql(DELETE FROM SC_Data.DampSpell)
 		&sql(DELETE FROM SC_Data.HumidityReading)
-		&sql(DELETE FROM SinceFriday.Shift)
-		do ##class(SinceFriday.Dock).Undo()
 		$$$ThrowOnError(##class(SinceFriday.Config).Set("asOf", ##class(SinceFriday.Config).Default("asOf")))
 	} catch error {
 		set status = error.AsStatus()
@@ -231,6 +218,35 @@ ClassMethod Reset() As %Status
 	do ..End()
 	if $$$ISERR(status) quit status
 	quit ..MoveTo(##class(SinceFriday.Clock).TodayText())
+}
+
+/// Forget everything after the given day. SCO never opens a second issue for a record whose issue it
+/// closed, so our issues are deleted, not closed; opening the day raises those that belong to it.
+ClassMethod Rewind(day As %Integer) [ Private ]
+{
+	set kpis = $listfromstring(..#ISSUEKPIS)
+	&sql(DECLARE ours CURSOR FOR SELECT %ID INTO :id FROM SC_Data.Issue WHERE triggerType = 'KPI' AND triggerObjectId %INLIST :kpis)
+	&sql(OPEN ours)
+	for {
+		&sql(FETCH ours)
+		quit:SQLCODE
+		set ids(id) = ""
+	}
+	&sql(CLOSE ours)
+	set id = ""
+	for {
+		set id = $order(ids(id)) quit:id=""
+		&sql(DELETE FROM SC_Core_Data_Internal.IssueAnalysis WHERE issueId = :id)
+		&sql(DELETE FROM SC_Data.Issue WHERE %ID = :id)
+	}
+	&sql(DELETE FROM SinceFriday.Shift WHERE day >= :day)
+	do ##class(SinceFriday.Dock).Undo(day)
+}
+
+ClassMethod LastBefore(day As %Integer) As %Integer [ Private ]
+{
+	&sql(SELECT MAX(day) INTO :last FROM SinceFriday.Shift WHERE day < :day)
+	quit $get(last)
 }
 
 }

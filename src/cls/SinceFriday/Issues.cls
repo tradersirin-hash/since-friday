@@ -13,6 +13,12 @@ ClassMethod List(which As %String = "open") As %DynamicArray
 	quit result
 }
 
+/// What an issue is about: the same truck, lot or damp spell has the same key on every day.
+ClassMethod Key(issue As %DynamicObject) As %String
+{
+	quit issue.kpi_"|"_issue.facts.uid
+}
+
 /// One issue with the facts about its truck, lot or spell and the options of its analysis.
 ClassMethod Describe(id As %Integer) As %DynamicObject
 {
@@ -103,7 +109,7 @@ ClassMethod Changes() As %DynamicObject
 
 	set iterator = ..List("all").%GetIterator()
 	while iterator.%GetNext(.index, .issue) {
-		set old = before.%Get(issue.uid), known = $isobject(old)
+		set old = before.%Get(..Key(issue)), known = $isobject(old)
 		if issue.status = "closed" {
 			// Closed on an earlier day: no news.
 			continue:opened]issue.closedAt

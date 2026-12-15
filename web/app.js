@@ -58,7 +58,8 @@ function subline() {
   if (trucks.dueOnDaysOff) said.push(`${plural(trucks.dueOnDaysOff, "truck")} come in before ${next.name}, while nobody is here to write it down.`);
   if (previous && trucks.dueWhileAway) said.push(`${plural(trucks.dueWhileAway, "truck")} due while you were away ${trucks.dueWhileAway === 1 ? "has" : "have"} no receipt in SCO.`);
   const spell = weather.spells[0];
-  if (spell) said.push(`Damp air ${spell.start.slice(0, 10) > page.day.date || spell.start.slice(11) > "06:00" ? `comes in ${moment(spell.start)}` : `since ${moment(spell.start)}`}.`);
+  // Sam comes in at six.
+  if (spell) said.push(`Damp air ${spell.start > `${page.day.date} 06:00` ? "comes in" : "inside since"} ${moment(spell.start)}.`);
   return said.join(" ");
 }
 
@@ -247,7 +248,7 @@ async function findLot() {
     put($("lot"), 
       lot ? h("div", { class: "pick" },
         h("span", { class: "bin" }, `Bin ${lot.bin || "not set"}`),
-        h("span", {}, `${plural(lot.quantity, "unit")}, ${lot.expires ? `expires ${shortDay(lot.expires)} (${lot.daysLeft} days left)` : "no expiry date"}`),
+        h("span", {}, `${plural(lot.quantity, "unit")}, ${lot.expires ? `expires ${shortDay(lot.expires)} (${plural(lot.daysLeft, "day")} left)` : "no expiry date"}`),
         lot.lastShipDay ? h("span", { class: "note", style: "margin:0" }, `Last day it may ship: ${shortDay(lot.lastShipDay)}`) : null,
         h("code", {}, lot.id)) : h("div", { class: "pick" }, answer.message),
       skipped.length ? h("details", { class: "plain" }, h("summary", {}, `${plural(skipped.length, "lot")} skipped, and why`),
@@ -272,7 +273,7 @@ function renderSuppliers() {
 function renderAir() {
   const { weather } = page;
   if (!weather.hours.length) {
-    put($("air"), h("p", {}, weather.error ? "No weather for this day." : "No weather yet."), h("p", { class: "note" }, weather.error || "The weather service has not answered yet."));
+    put($("air"), h("p", {}, weather.error || weather.issued ? "No weather for this day." : "No weather yet."), h("p", { class: "note" }, weather.error || (weather.issued ? `The forecast of ${shortDay(weather.issued)} (${weather.source}) does not reach this day.` : "The weather service has not answered yet.")));
     return;
   }
   const spell = weather.spells[0];
@@ -382,6 +383,9 @@ const named = (date) => new Date(`${date}T12:00:00`).toLocaleDateString("en-GB",
 const dayName = (date) => { const [weekday, ...rest] = named(date).split(" "); return [weekday, h("span", { class: "date" }, ` ${rest.join(" ")}`)]; };
 
 function moveTo(date) {
+  // An earlier day is opened as it was, so what was done after it has to go.
+  const done = [page.trucks.bookedIn && plural(page.trucks.bookedIn, "booked truck"), page.changes.done.length && plural(page.changes.done.length, "closed problem")].filter(Boolean).join(" and ");
+  if (done && date < page.day.date && !confirm(`Go back to ${named(date)}? Your ${done} will be forgotten.`)) return;
   change(`Opening ${named(date)}`, () => post("day", { date })).then(() => scrollTo({ top: 0 }));
 }
 

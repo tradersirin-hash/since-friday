@@ -38,7 +38,7 @@ ClassMethod Next(item As %String, asOf As %String = "", minDays As %String = "",
 			if expires '= "" set row.lastShipDay = $zdate(##class(SinceFriday.Clock).Day(expires) - minDays - (boundary = "skip"), 3)
 			if '$isobject(answer.lot) { set answer.lot = row } else { do answer.after.%Push(row) }
 		} else {
-			set row.reason = $select(left < 0: "Expired "_-left_" days ago", left = 0: "Expires today", left = +minDays: "Exactly "_left_" days left, the rule asks for more", 1: "Only "_left_" days left")
+			set row.reason = $select(left < 0: "Expired "_##class(SinceFriday.Facts).Plural(-left, "day")_" ago", left = 0: "Expires today", left = +minDays: "Exactly "_##class(SinceFriday.Facts).Plural(left, "day")_" left, the rule asks for more", 1: "Only "_##class(SinceFriday.Facts).Plural(left, "day")_" left")
 			if left = -1 set row.reason = "Expired yesterday"
 			do answer.skipped.%Push(row)
 		}

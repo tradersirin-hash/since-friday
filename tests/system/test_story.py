@@ -125,6 +125,15 @@ class Story(unittest.TestCase):
         self.assertEqual([len(page["changes"][key]) for key in ("new", "worse", "open", "cleared", "done")], [6, 3, 8, 0, 0])
         self.assertIn("Since Friday: 6 new problems, 3 got worse.", page["headline"])
 
+    def test_5_there_and_back(self):
+        """An earlier day opens as it was, however often Sam goes back and forth."""
+        for date, changes in (("2026-12-15", None), ("2026-12-14", [6, 3, 8, 0, 0]), ("2026-12-11", [0, 0, 11, 0, 0]), ("2026-12-14", [6, 3, 8, 0, 0])):
+            self.assertEqual(call("day", {"date": date})[0], 200)
+            page = get("handover")[1]
+            self.assertEqual(page["weather"]["error"], "")
+            if changes:
+                self.assertEqual([len(page["changes"][key]) for key in ("new", "worse", "open", "cleared", "done")], changes, date)
+
     def test_6_every_issue_gets_advice(self):
         for _ in range(60):
             _, issues = get("issues")

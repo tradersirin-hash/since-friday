@@ -61,7 +61,8 @@ Method Fetch(Output forecast As SinceFriday.Weather.Forecast) As %Status
 
 		set forecast = ##class(SinceFriday.Weather.Forecast).%New()
 		set forecast.source = $select(live: "Open-Meteo, live", 1: "Open-Meteo, recorded")
-		set forecast.issued = $select(live: +$horolog, 1: ##class(SinceFriday.Clock).Today())
+		// The stand-in says of which day its recording is; the real service answers with the forecast of now.
+		set forecast.issued = $select(body.issued = "": +$horolog, 1: $zdateh(body.issued, 3))
 		set forecast.siteLocationId = location.uid
 		set hourly = body.hourly, iterator = hourly.time.%GetIterator()
 		while iterator.%GetNext(.index, .time) {

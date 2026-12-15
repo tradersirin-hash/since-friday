@@ -14,6 +14,9 @@ Property lots As list Of %String(MAXLEN = 128);
 /// Booked in from a dock sheet, not one by one on the page.
 Property fromSheet As %Boolean [ InitialExpression = 0 ];
 
+/// Business date on which it was booked in.
+Property bookedOn As %Date [ InitialExpression = {##class(SinceFriday.Clock).Today()} ];
+
 Index uidIndex On shipmentUid [ IdKey, Unique ];
 
 /// Book one truck in. lines: [{"part": …, "received": …, "expires": "YYYY-MM-DD" or ""}].
@@ -107,10 +110,10 @@ ClassMethod ReadSheet(csv As %String) As %String [ Language = python, Private ]
     return json.dumps(read_sheet(csv))
 }
 
-/// Take every booking back: the lots disappear and the trucks count as missing again.
-ClassMethod Undo()
+/// Take back what was booked in after the given day: the lots disappear, the trucks count as missing again.
+ClassMethod Undo(after As %Integer = 0)
 {
-	&sql(DECLARE booked CURSOR FOR SELECT %ID INTO :id FROM SinceFriday.Dock)
+	&sql(DECLARE booked CURSOR FOR SELECT %ID INTO :id FROM SinceFriday.Dock WHERE bookedOn > :after)
 	&sql(OPEN booked)
 	for {
 		&sql(FETCH booked)

@@ -634,7 +634,7 @@
   },
   "/day": {
    "post": {
-    "summary": "Open a working day",
+    "summary": "Open a working day; an earlier day forgets what was done after it",
     "requestBody": {
      "required": true,
      "content": {
