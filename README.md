@@ -78,7 +78,9 @@ The task says: skip lots that expire *within the next 3 weeks*. Does a lot that 
 
 ## PDF from any IRIS BI dashboard
 
-IRIS BI can print one widget at a time. [Idea DPI-I-282](https://ideas.intersystems.com/ideas/DPI-I-282) on the InterSystems Ideas Portal asks for a whole dashboard as a PDF, with a choice of what goes on which sheet. Since Friday does that for **every** dashboard in the namespace, not only its own:
+A warehouse runs on paper: nobody carries a laptop between the racks. So Sam prints the handover, ticks the boxes while walking, and hangs the supplier chart on the wall for the Monday meeting.
+
+The print control of IRIS BI prints one widget at a time and needs Java on the server. The idea [DPI-I-282, "PDF reports for IRIS BI"](https://ideas.intersystems.com/ideas/DPI-I-282), marked as Community Opportunity, asks for more: put the widgets of a dashboard on one sheet or on several, and print that as a PDF. Since Friday does it for **every** dashboard in the namespace, not only its own. On the page it is behind the button *Print*; as an API:
 
 ```
 GET /sincefriday/api/v1/dashboards
@@ -112,14 +114,20 @@ The page opens without a login because the port is only reachable from your own 
 
 The base image is `containers.intersystems.com/intersystems/supplychainorchestrator-community:2026.1-1.7.3`, pinned to the digest `sha256:b3f81d4a530251b9ed937125599b5f9c1fbde8f9b965b1a9f2098ec1febf6197` (amd64 `sha256:6ff41ba17da6…`, arm64 `sha256:a350cc47ee26…`). The contest data is fetched during the build from the organisers' [contest template](https://github.com/isc-chlangle/sc-developer-contest-setup) at a fixed commit and checked against [SHA-256 sums](data/contest-dataset.sha256). It is not copied into this repository.
 
-**With IPM**, on an SCO that runs already. IPM itself does not install in the SCO namespace ([known problem](https://github.com/intersystems-community/sco-bug-reports/issues/33)), so install it in `%SYS` and map it: `zpm "enable -map -ns SC"`. Then, in the namespace `SC`:
+### With IPM
+
+On an SCO that runs already. IPM itself does not install in the SCO namespace ([known problem](https://github.com/intersystems-community/sco-bug-reports/issues/33)), so install it in `%SYS` and map it there with `zpm "enable -map -ns SC"`. Then, in the namespace `SC`:
 
 ```
 zpm "install since-friday"
 do $system.Status.DisplayError(##class(SinceFriday.Setup).Begin("/path/to/dataset/"))
 ```
 
-The folder holds the CSV files of the contest template, as your server sees it. If the data is loaded already, the first line is enough. Installed this way, the page asks for an IRIS user and the weather comes live from Open-Meteo. To see the native dashboard, also switch on analytics for the web application `/csp/sc` ([why](https://github.com/intersystems-community/sco-bug-reports/issues/34)).
+The folder holds the CSV files of the contest template, as your server sees it. If the data is loaded completely, the first line is enough.
+
+It worked when the second line ends with `Since Friday is ready` after eight lines with `ok`, and `http://<your server>/sincefriday/` shows the page. From a clone, `zpm "load /path/to/since-friday"` does the same as the first line.
+
+Installed this way, the page asks for an IRIS user and the weather comes live from Open-Meteo. To see the native dashboard, also switch on analytics for the web application `/csp/sc` ([why](https://github.com/intersystems-community/sco-bug-reports/issues/34)).
 
 <details>
 <summary>Something does not work?</summary>
@@ -154,18 +162,18 @@ How it is built, which SCO problems we met and what we did about them: [docs/ARC
 
 | Bonus Title | Proof | Added |
 |---|---|---|
-| Use own Dataset | [data/](data/): storage zones, humidity limits of 16 parts, a bin for each of the 120 lots, and the weekend dock sheet with 20 trucks | + |
-| Power BI or Tableau | | |
-| Embedded Python | 8 methods in `src/cls` with `Language = python` and the modules in [src/python](src/python): packing plan, humidity inside, dock sheet, PDF | + |
-| Docker container usage | [Dockerfile](Dockerfile), [compose.yaml](compose.yaml) | + |
-| IPM (ZPM) package deployment | [module.xml](module.xml) | + |
+| Build Your Own Dataset | [data/](data/): storage zones, humidity limits of 16 parts, a bin for each of the 120 lots, and the weekend dock sheet with 20 trucks. All four are used: they decide which lots must move before damp air comes in, where the picker walks, and which orders can be packed on Monday | + |
+| Business Intelligence Visualization | | |
+| Embedded Python | Eight methods in [src/cls](src/cls/SinceFriday) with `Language = python` (for example [Plan.cls](src/cls/SinceFriday/Plan.cls) and [Air.cls](src/cls/SinceFriday/Weather/Air.cls)) and the modules in [src/python](src/python): packing plan, humidity inside, dock sheet, PDF | + |
+| Docker Container Usage | [Dockerfile](Dockerfile), [compose.yaml](compose.yaml), one command: [Install](#install) | + |
+| IPM Package Deployment | [module.xml](module.xml), [how to install it and how to see that it worked](#with-ipm) | + |
 | Online Demo | | |
-| Implement InterSystems Community Idea | [DPI-I-282](https://ideas.intersystems.com/ideas/DPI-I-282): [PDF from any IRIS BI dashboard](#pdf-from-any-iris-bi-dashboard), [Sheet.cls](src/cls/SinceFriday/Sheet.cls) | + |
-| Find a bug in InterSystems Supply Chain Orchestrator | | |
-| Survey | | |
+| Implement an InterSystems Community Idea | [DPI-I-282, PDF reports for IRIS BI](https://ideas.intersystems.com/ideas/DPI-I-282): [what it does and why Sam prints](#pdf-from-any-iris-bi-dashboard), [Sheet.cls](src/cls/SinceFriday/Sheet.cls) | + |
+| Find a Bug in Supply Chain Orchestrator | | |
+| Complete the Survey | | |
 | First Article on Developer Community | | |
-| Second Article on DC | | |
-| Video on YouTube | | |
+| Second Article on Developer Community | | |
+| Video | | |
 
 ## What is real and what is invented
 
