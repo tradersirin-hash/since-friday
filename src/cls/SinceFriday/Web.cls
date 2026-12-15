@@ -1,6 +1,6 @@
 /// Serves the page at /sincefriday/ from the folder in SinceFriday.Setup. A plain IRIS file
 /// application would send the HTML as ISO-8859-1 and has no start page.
-Class SinceFriday.Web Extends %CSP.REST
+Class SinceFriday.Web Extends %ZSinceFriday.REST
 {
 
 Parameter UseSession = 0;
@@ -8,30 +8,13 @@ Parameter UseSession = 0;
 XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
 {
 <Routes>
-<Route Url="" Method="GET" Call="Start"/>
 <Route Url="/" Method="GET" Call="Start"/>
 <Route Url="/:file" Method="GET" Call="File"/>
 </Routes>
 }
 
-/// Called when the web applications ask for a login. The one we inherit looks at the routes first,
-/// is not allowed to before the login, and then forgets to ask the browser for a name and password.
-ClassMethod Login(skipheader As %Boolean = 1) As %Status
-{
-	set %response.Language = "en", %response.OutputSessionToken = 0
-	set %response.Status = ..#HTTP401UNAUTHORIZED
-	do %response.SetHeader("WWW-Authenticate", "Basic realm=""Since Friday""")
-	do %response.WriteHTTPHeader()
-	quit $$$OK
-}
-
 ClassMethod Start() As %Status
 {
-	// Without the slash at the end the browser would look for the style sheet one level too high.
-	if $extract(%request.CgiEnvs("REQUEST_URI"), *) '= "/" {
-		set %response.Redirect = "/sincefriday/"
-		quit $$$OK
-	}
 	quit ..File("index.html")
 }
 

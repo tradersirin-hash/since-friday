@@ -48,10 +48,10 @@ ClassMethod InstallPackage(folder As %String) As %Status
 ClassMethod Begin(dataset As %String = "") As %Status
 {
 	if dataset '= "" $$$QuitOnError(..LoadContestData(dataset))
+	$$$QuitOnError(##class(SinceFriday.Config).Set("weatherSource", "live"))
 	$$$QuitOnError(..Install())
 	// Unlike our container, this server may listen to the whole network: ask for an IRIS user.
 	$$$QuitOnError(..CreateWebApplications(1))
-	$$$QuitOnError(##class(SinceFriday.Config).Set("weatherSource", "live"))
 	quit ..Start()
 }
 

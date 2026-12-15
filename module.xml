@@ -14,6 +14,7 @@
   <SourcesRoot>src/cls</SourcesRoot>
   <Resource Name="SC.Data.DampSpell.CLS"/>
   <Resource Name="SC.Data.HumidityReading.CLS"/>
+  <Resource Name="%ZSinceFriday.REST.CLS"/>
   <Resource Name="SinceFriday.PKG"/>
   <FileCopy Name="data/" Target="${mgrdir}sincefriday/data/"/>
   <FileCopy Name="web/" Target="${mgrdir}sincefriday/web/"/>

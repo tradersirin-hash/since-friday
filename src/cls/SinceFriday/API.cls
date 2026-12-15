@@ -1,5 +1,5 @@
 /// REST API of Since Friday, at /sincefriday/api. Described in web/openapi.json.
-Class SinceFriday.API Extends %CSP.REST
+Class SinceFriday.API Extends %ZSinceFriday.REST
 {
 
 Parameter CHARSET = "utf-8";
@@ -47,12 +47,6 @@ ClassMethod OnPreDispatch(pUrl As %String, pMethod As %String, ByRef pContinue A
 	if (type = "application/json") || (type = "text/csv") quit $$$OK
 	set pContinue = 0
 	quit ..Fail(415, "Send this request with Content-Type: application/json")
-}
-
-/// See SinceFriday.Web.
-ClassMethod Login(skipheader As %Boolean = 1) As %Status
-{
-	quit ##class(SinceFriday.Web).Login(skipheader)
 }
 
 ClassMethod NextLot() As %Status

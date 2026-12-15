@@ -2,6 +2,8 @@
 # Runs once, while the image is built: data, classes, cubes, KPIs, production items, web applications.
 set -euo pipefail
 cp src/python/*.py /usr/irissys/mgr/python/
+# http://localhost:52773 alone, or the address without its last slash, opens the page as well.
+echo 'RedirectMatch "^/(sincefriday)?$" "/sincefriday/"' >> /usr/irissys/httpd/conf/httpd-local.conf
 iris start IRIS quietly
 iris session IRIS -U %SYS < docker/system.script
 iris session IRIS -U SC < docker/install.script | tee /tmp/install.log
