@@ -94,7 +94,7 @@ SCO 2026.1-1.7.3 is new, and the community collects its problems in [sco-bug-rep
 | A KPI with a description over 128 characters raises no issues (#15) | A test checks the length |
 | An issue KPI on a cube without a listing stops SCO's minute task (#39) | A test checks every cube |
 | A KPI value read while its cube is being built is wrong or fails (#20) | The minute task waits while a day opens |
-| A second request for the same analysis marks it as failed, even when it is finished (not reported yet) | One request per analysis, the next one only after the last was taken; a failed analysis runs again |
+| A second request for the same analysis marks it as failed, even when it is finished (#84) | One request per analysis, the next one only after the last was taken; a failed analysis runs again |
 
 ## Tests
 

@@ -169,7 +169,7 @@ How it is built, which SCO problems we met and what we did about them: [docs/ARC
 | IPM Package Deployment | [module.xml](module.xml), [how to install it and how to see that it worked](#with-ipm) | + |
 | Online Demo | | |
 | Implement an InterSystems Community Idea | [DPI-I-282, PDF reports for IRIS BI](https://ideas.intersystems.com/ideas/DPI-I-282): [what it does and why Sam prints](#pdf-from-any-iris-bi-dashboard), [Sheet.cls](src/cls/SinceFriday/Sheet.cls) | + |
-| Find a Bug in Supply Chain Orchestrator | | |
+| Find a Bug in Supply Chain Orchestrator | Two reports with steps to reproduce: [an analysis call without a body answers HTTP 500](https://github.com/intersystems-community/sco-bug-reports/issues/83) and [a second request marks a finished analysis as failed](https://github.com/intersystems-community/sco-bug-reports/issues/84) | + |
 | Complete the Survey | | |
 | First Article on Developer Community | | |
 | Second Article on Developer Community | | |
