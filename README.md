@@ -172,7 +172,7 @@ How it is built, which SCO problems we met and what we did about them: [docs/ARC
 | Online Demo | | |
 | Implement an InterSystems Community Idea | [DPI-I-282, PDF reports for IRIS BI](https://ideas.intersystems.com/ideas/DPI-I-282): [what it does and why Sam prints](#pdf-from-any-iris-bi-dashboard), [Sheet.cls](src/cls/SinceFriday/Sheet.cls) | + |
 | Find a Bug in Supply Chain Orchestrator | Two reports with steps to reproduce: [an analysis call without a body answers HTTP 500](https://github.com/intersystems-community/sco-bug-reports/issues/83) and [a second request marks a finished analysis as failed](https://github.com/intersystems-community/sco-bug-reports/issues/84) | + |
-| Complete the Survey | | |
+| Complete the Survey | Completed on 16 December 2026, with the link to our Open Exchange page as the project | + |
 | First Article on Developer Community | | |
 | Second Article on Developer Community | | |
 | Video | [Sam's Friday evening and Monday morning, 2:43, with captions and no sound](https://youtu.be/n57MkDq3k4Y) | + |
