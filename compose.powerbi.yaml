@@ -1,0 +1,7 @@
+# The SQL port of IRIS, for Power BI Desktop. The page itself does not need it.
+# docker compose -f compose.yaml -f compose.powerbi.yaml up -d --build --wait
+services:
+  sco:
+    ports:
+      # Only this computer can reach it. Port taken? Set SF_SQL_PORT, and the same number in Power BI.
+      - "127.0.0.1:${SF_SQL_PORT:-1972}:1972"

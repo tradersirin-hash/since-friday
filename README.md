@@ -20,6 +20,7 @@ Entry for the InterSystems Programming Contest "The Holiday Rush: Supply Chain".
 - [The four tasks](#the-four-tasks)
 - [The lot API and the 21st day](#the-lot-api-and-the-21st-day)
 - [PDF from any IRIS BI dashboard](#pdf-from-any-iris-bi-dashboard)
+- [Power BI: whom do I call first?](#power-bi-whom-do-i-call-first)
 - [Install](#install)
 - [Check our numbers](#check-our-numbers)
 - [Bonus table](#bonus-table)
@@ -98,6 +99,24 @@ It is one ObjectScript class and two Python files, without a browser, a print se
 
 <img src="docs/img/handover-pdf.png" alt="The Monday handover as a PDF" width="520">
 
+## Power BI: whom do I call first?
+
+On Monday 82 trucks are overdue, and only 15 of them carry a part that store orders wait for. [powerbi/since-friday.pbix](powerbi/since-friday.pbix) tells Sam which call comes first, and why.
+
+![The Power BI report: the first call, the overdue trucks and the orders behind them](docs/img/powerbi.png)
+
+Sam picks a supplier, and everything follows: the first call, how often this supplier is on time (against the day we asked for and the day they promised), its overdue trucks in the order to ask for them, and the store orders stuck behind them. A click on a truck shows only the orders that wait for it. The second page, *Is it a habit?*, shows the on-time share week by week and lists every late delivery to bring up on the phone.
+
+**Open it** with Power BI Desktop. The data of Monday 14 December is inside, so it works without a database.
+
+**Refresh it** from your own container. This needs the 64-bit InterSystems IRIS ODBC driver from the [InterSystems download portal](https://downloads.intersystems.com/components).
+
+1. Open the SQL port as well: `docker compose -f compose.yaml -f compose.powerbi.yaml up -d --build --wait`
+2. A new container starts on Friday. Press *Monday 14 Dec* on the page to get the numbers you see here.
+3. In Power BI press *Home → Refresh*. When it asks, take *Basic* with the user `superuser` and the password `SYS`.
+
+The report shows the business date it holds at the top. The data comes through the connector *InterSystems Health Insight* from one SQL view, [Report](src/cls/SinceFriday/BI/Report.cls), which calls the same rules as the page. It is a single query because the Community Edition takes eight connections at a time. If port 1972 is taken, set `SF_SQL_PORT` and change *Port* under *Transform data → Edit parameters*. [powerbi/](powerbi/) also holds the report as text, a Power BI project (`since-friday.pbip`).
+
 ## Install
 
 **You need** Docker with Compose v2, about 1.6 GB of download and 7 GB of disk space. The first start builds the image in two to five minutes; after that it starts in about 20 seconds.
@@ -165,7 +184,7 @@ How it is built, which SCO problems we met and what we did about them: [docs/ARC
 | Bonus Title | Proof | Added |
 |---|---|---|
 | Build Your Own Dataset | [data/](data/): storage zones, humidity limits of 16 parts, a bin for each of the 120 lots, and the weekend dock sheet with 20 trucks. All four are used: they decide which lots must move before damp air comes in, where the picker walks, and which orders can be packed on Monday | + |
-| Business Intelligence Visualization | | |
+| Business Intelligence Visualization | [powerbi/since-friday.pbix](powerbi/since-friday.pbix): Sam picks a supplier and sees whom to call first, [how to open and refresh it](#power-bi-whom-do-i-call-first) | + |
 | Embedded Python | Eight methods in [src/cls](src/cls/SinceFriday) with `Language = python` (for example [Plan.cls](src/cls/SinceFriday/Plan.cls) and [Air.cls](src/cls/SinceFriday/Weather/Air.cls)) and the modules in [src/python](src/python): packing plan, humidity inside, dock sheet, PDF | + |
 | Docker Container Usage | [Dockerfile](Dockerfile), [compose.yaml](compose.yaml), one command: [Install](#install) | + |
 | IPM Package Deployment | [module.xml](module.xml), [how to install it and how to see that it worked](#with-ipm) | + |

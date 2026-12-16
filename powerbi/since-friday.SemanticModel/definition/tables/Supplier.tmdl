@@ -1,0 +1,30 @@
+/// The six suppliers.
+table Supplier
+	lineageTag: 00cd3039-8a06-5eb8-9064-d629d9063232
+
+	column supplierId
+		dataType: string
+		isHidden
+		lineageTag: 64a1304e-c43d-574a-a8af-19716c69f03d
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [supplierId]
+
+	column Supplier
+		dataType: string
+		lineageTag: 1e5d7fe2-30db-5e34-a7d2-bfdc8f6fa452
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Supplier]
+
+	partition Supplier = calculated
+		mode: import
+		source =
+				DISTINCT (
+					SELECTCOLUMNS (
+						'Report data',
+						"supplierId", 'Report data'[supplierId],
+						"Supplier", 'Report data'[supplier]
+					)
+				)
+

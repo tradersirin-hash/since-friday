@@ -1,0 +1,146 @@
+/// Every truck from a supplier. State and on-time answers come from the rules of the page.
+table Truck
+	lineageTag: 32148e21-6fdf-5773-90ab-d32f1ec0062f
+
+	measure 'Delivered trucks' = CALCULATE ( COUNTROWS ( Truck ), Truck[State] = "Delivered" )
+		formatString: #,0
+		lineageTag: a5039a42-6477-5151-829b-48e90f0b6e37
+
+	/// Delivered on or before the requested day, as in the KPI SinceFridaySupplierOnTime.
+	measure 'On time, day we asked for' = DIVIDE ( CALCULATE ( [Delivered trucks], Truck[Against the day we asked for] = "On time" ), [Delivered trucks] )
+		formatString: 0.0%
+		lineageTag: 939dabfc-42d2-5ed6-80e1-d5e811a9855f
+
+	/// Delivered on or before the committed day, as in the KPI SinceFridaySupplierOnPromise.
+	measure 'On time, day they promised' = DIVIDE ( CALCULATE ( [Delivered trucks], Truck[Against the day they promised] = "On time" ), [Delivered trucks] )
+		formatString: 0.0%
+		lineageTag: 1693fe94-2120-5611-89b1-a6bacc6e116f
+
+	measure 'Late deliveries' = COALESCE ( CALCULATE ( [Delivered trucks], Truck[Against the day we asked for] = "Late" ), 0 )
+		formatString: #,0
+		lineageTag: 9b0ced8d-0400-5c06-9d5d-9b41626bfeb1
+
+	/// Only the late deliveries, against the requested day.
+	measure 'Days late on average' = CALCULATE ( AVERAGE ( Truck[Days late] ), Truck[Against the day we asked for] = "Late" )
+		formatString: 0.0
+		lineageTag: 7254a321-0d0e-52ad-bea2-09d0b2dc5759
+
+	measure 'All suppliers: on time' = "All suppliers " & FORMAT ( CALCULATE ( [On time, day we asked for], ALL ( Supplier ) ), "0.0%", "en-US" )
+		lineageTag: e9aa0d35-f084-5668-899b-9a02133b8aa4
+
+	measure 'All suppliers: as promised' = "All suppliers " & FORMAT ( CALCULATE ( [On time, day they promised], ALL ( Supplier ) ), "0.0%", "en-US" )
+		lineageTag: fdefde4a-dc99-584c-baa1-2a07ca8d6381
+
+	column truckId
+		dataType: string
+		isHidden
+		lineageTag: dc389c87-c58e-5a2e-8e81-353908376837
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [truckId]
+
+	column Truck
+		dataType: string
+		lineageTag: 540c1e61-8e7d-5efa-ae27-bedda2cdcc0b
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Truck]
+
+	column supplierId
+		dataType: string
+		isHidden
+		lineageTag: 3ffcc0f7-0b27-5c16-9a40-3c38a138469e
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [supplierId]
+
+	column State
+		dataType: string
+		lineageTag: 20401437-d907-5cec-9f9b-b6a396f98c68
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [State]
+
+	column Due
+		dataType: dateTime
+		formatString: ddd d MMM
+		lineageTag: 6c85b1b9-bc00-5648-bf27-055d878062be
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Due]
+
+	column 'Asked for'
+		dataType: dateTime
+		formatString: ddd d MMM
+		lineageTag: 926947c2-dee2-5514-b0c1-d1600dc06ed9
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Asked for]
+
+	column Promised
+		dataType: dateTime
+		formatString: ddd d MMM
+		lineageTag: a527245e-00f9-5159-bc98-6c0511f9c4c1
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Promised]
+
+	column Arrived
+		dataType: dateTime
+		formatString: ddd d MMM
+		lineageTag: 08ff8f12-ac31-5401-baba-b213b4b77323
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Arrived]
+
+	column 'Days late'
+		dataType: int64
+		formatString: 0
+		lineageTag: 5a8b7678-81ea-5fb3-b31e-7236d7367710
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Days late]
+
+	column 'Against the day we asked for'
+		dataType: string
+		lineageTag: 7c52c248-7eaa-575b-8d3c-6c731d88f716
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Against the day we asked for]
+
+	column 'Against the day they promised'
+		dataType: string
+		lineageTag: 00f9dc80-08e3-556d-b0e2-f263746e8827
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Against the day they promised]
+
+	column 'Week from'
+		dataType: dateTime
+		formatString: d MMM
+		lineageTag: f77154e6-baaf-5f71-8ca8-1806e020862c
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Week from]
+
+	partition Truck = calculated
+		mode: import
+		source =
+				DISTINCT (
+					SELECTCOLUMNS (
+						'Report data',
+						"truckId", 'Report data'[truckId],
+						"Truck", 'Report data'[truck],
+						"supplierId", 'Report data'[supplierId],
+						"State", 'Report data'[state],
+						"Due", 'Report data'[due],
+						"Asked for", 'Report data'[requested],
+						"Promised", 'Report data'[promised],
+						"Arrived", 'Report data'[arrived],
+						"Days late", 'Report data'[daysLate],
+						"Against the day we asked for", 'Report data'[onRequest],
+						"Against the day they promised", 'Report data'[onPromise],
+						"Week from", IF ( NOT ISBLANK ( 'Report data'[arrived] ), 'Report data'[arrived] - WEEKDAY ( 'Report data'[arrived], 3 ) )
+					)
+				)
+

@@ -1,0 +1,25 @@
+/// The business date of the page. All other tables are about this day.
+table 'Business day'
+	lineageTag: 30507177-b332-5768-89bd-349aabf2cdd7
+
+	measure Today = "Business date " & FORMAT ( MAX ( 'Business day'[Date] ), "dddd d MMMM yyyy", "en-US" ) & ", CrunchCo Distribution Center"
+		lineageTag: d485fa53-c8a8-58f1-811b-d23429b16065
+
+	column Date
+		dataType: dateTime
+		formatString: dddd d MMMM yyyy
+		lineageTag: c9e97437-5c73-5314-bf7a-77ff4ce9ffce
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Date]
+
+	partition 'Business day' = calculated
+		mode: import
+		source =
+				DISTINCT (
+					SELECTCOLUMNS (
+						'Report data',
+						"Date", 'Report data'[businessDate]
+					)
+				)
+

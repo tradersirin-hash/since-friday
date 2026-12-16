@@ -1,0 +1,18 @@
+/// Where Supply Chain Orchestrator runs.
+expression Server = "127.0.0.1" meta [IsParameterQuery = true, Type = "Text", IsParameterQueryRequired = true]
+	lineageTag: 2c1b25a0-2e71-50c4-8341-7c99f9a3a51b
+
+	annotation PBI_ResultType = Text
+
+/// The superserver port, SF_SQL_PORT in compose.powerbi.yaml.
+expression Port = 1972 meta [IsParameterQuery = true, Type = "Number", IsParameterQueryRequired = true]
+	lineageTag: 480dffda-9a0e-50cb-af32-e153d5e66f5e
+
+	annotation PBI_ResultType = Number
+
+/// The namespace of Supply Chain Orchestrator.
+expression Namespace = "SC" meta [IsParameterQuery = true, Type = "Text", IsParameterQueryRequired = true]
+	lineageTag: 062c574b-74a0-5c53-b940-61958377ad9f
+
+	annotation PBI_ResultType = Text
+

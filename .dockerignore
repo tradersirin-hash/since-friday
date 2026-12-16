@@ -1,6 +1,7 @@
 .git
 .github
 docs
+powerbi
 out
 *.md
 !data/README.md

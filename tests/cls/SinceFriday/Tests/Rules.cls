@@ -52,6 +52,35 @@ ClassMethod Authentication(name As %String) As %Integer
 	quit application("AutheEnabled")
 }
 
+/// The views for Power BI say the same as the page: who is on time, how many trucks are missing, in
+/// which order to ask for them and whom to ask first.
+Method TestViewsForPowerBI()
+{
+	set iterator = ##class(SinceFriday.Numbers).Suppliers().%GetIterator()
+	while iterator.%GetNext(.index, .supplier) {
+		set name = supplier.name
+		&sql(SELECT COUNT(*), SUM(CASE WHEN onRequest = 'On time' THEN 1 ELSE 0 END), SUM(CASE WHEN onPromise = 'On time' THEN 1 ELSE 0 END)
+			INTO :delivered, :onRequest, :onPromise FROM SinceFriday_BI.Truck WHERE supplier = :name AND state = 'Delivered')
+		do $$$AssertEquals(onRequest_" and "_onPromise_" of "_delivered, supplier.onTime.part_" and "_supplier.onPromise.part_" of "_supplier.onTime.whole, name)
+	}
+	set clock = "SinceFriday.Clock", today = $classmethod(clock, "Today")
+	set trucks = ##class(SinceFriday.Handover).Trucks(today, $classmethod(clock, "Next", today), $classmethod(clock, "Previous", today))
+	&sql(SELECT COUNT(*), SUM(dueWhileAway) INTO :overdue, :whileAway FROM SinceFriday_BI.OverdueTruck)
+	do $$$AssertEquals(overdue_", "_whileAway, trucks.overdue_", "_trucks.dueWhileAway, "Trucks without a receipt")
+
+	set iterator = ##class(SinceFriday.Issues).List("open").%GetIterator()
+	while iterator.%GetNext(.index, .issue) { if issue.type = "SupplyShipment" set order(-issue.weight, issue.facts.uid) = issue }
+	set rows = ##class(%SQL.Statement).%ExecDirect(, "SELECT truckId, callOrder, askFirst FROM SinceFriday_BI.Report WHERE callOrder IS NOT NULL")
+	while rows.%Next() { set call(rows.truckId) = rows.callOrder, ask(rows.truckId) = rows.askFirst }
+	set (weight, count) = ""
+	for { set weight = $order(order(weight)) quit:weight=""  set truck = "" for { set truck = $order(order(weight, truck)) quit:truck=""
+		set count = count + 1, issue = order(weight, truck), first = issue.analysis.options.%Get(0)
+		do $$$AssertEquals($get(call(truck)), count, issue.title_" is number "_count)
+		do $$$AssertTrue(first.recommended && ($get(ask(truck)) [ $piece(first.name, " first")), $get(ask(truck))_": "_first.name)
+	} }
+	do $$$AssertTrue(count > 0, "There are trucks that orders wait for")
+}
+
 /// SCO marks an analysis as failed when a second request for it arrives, even a finished one. Every
 /// analysis gets one request from us; SCO's own timer can add one.
 Method TestOneRequestPerAnalysis()

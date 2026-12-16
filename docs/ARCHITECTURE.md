@@ -47,6 +47,7 @@ So the app keeps two moments, the last close and now, and shows the difference. 
 | `SinceFriday.Handover` | Compares two snapshots: new, worse, still open, cleared, done. |
 | `SinceFriday.Dashboards`, `SinceFriday.Sheet` | The native dashboard, and the PDF of any dashboard. |
 | `SinceFriday.API`, `SinceFriday.Web` | REST service and page. |
+| `SinceFriday.BI.*` | SQL views for the Power BI report, which reads only `Report`. State, on-time answer and whom to ask first come from the classes above, so the report cannot disagree with the page. |
 | `src/python` | Embedded Python without extra packages: humidity inside, packing plan, dock sheet, PDF. Each file can be tested without IRIS. |
 
 ## Opening a working day
@@ -99,7 +100,7 @@ SCO 2026.1-1.7.3 is new, and the community collects its problems in [sco-bug-rep
 ## Tests
 
 - `tests/unit` (no container): humidity formula, spells, packing plan, dock sheet, PDF writer, API description against the routes, limits of SCO.
-- `tests/cls`: the rules at days 0, 20, 21 and 22 inside IRIS, working days, whether the web applications really ask for a login when told to, and whether every issue gets its advice, also after SCO broke an analysis.
+- `tests/cls`: the rules at days 0, 20, 21 and 22 inside IRIS, working days, whether the web applications really ask for a login when told to, whether every issue gets its advice, also after SCO broke an analysis, and whether the SQL view of the Power BI report agrees with the page.
 - `tests/system`: the story from Friday to Monday through the API, compared with a second calculation that reads only the CSV files.
 
 ## Limits

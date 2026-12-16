@@ -1,0 +1,236 @@
+/// The only query of the report, the view SinceFriday_BI.Report. The other tables are cut from it, so that a
+/// refresh stays below the eight connections of the Community Edition.
+table 'Report data'
+	isHidden
+	lineageTag: def3ae02-419c-5fcd-969e-87a043664d47
+
+	column businessDate
+		dataType: dateTime
+		lineageTag: af5de4c5-c72c-54db-afc2-2c5ae6d227cb
+		summarizeBy: none
+		sourceColumn: businessDate
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column supplierId
+		dataType: string
+		lineageTag: f767f739-c420-5ffd-8c90-f1db984b6f23
+		summarizeBy: none
+		sourceColumn: supplierId
+
+	column supplier
+		dataType: string
+		lineageTag: fcefb01c-d17e-561a-a45d-1debf6704f25
+		summarizeBy: none
+		sourceColumn: supplier
+
+	column truckId
+		dataType: string
+		lineageTag: cf1f05b0-02ff-5023-9dae-adcea47fa658
+		summarizeBy: none
+		sourceColumn: truckId
+
+	column truck
+		dataType: string
+		lineageTag: 7de55fe0-d2e0-53d1-b74c-eb8ce90cf1fa
+		summarizeBy: none
+		sourceColumn: truck
+
+	column state
+		dataType: string
+		lineageTag: 4df37783-aa96-5260-a38b-ad0684d7d214
+		summarizeBy: none
+		sourceColumn: state
+
+	column due
+		dataType: dateTime
+		lineageTag: 9ed58853-b507-52e1-be71-ef82454252e6
+		summarizeBy: none
+		sourceColumn: due
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column requested
+		dataType: dateTime
+		lineageTag: a6eed4a5-356b-51fb-961f-8305c679d9d3
+		summarizeBy: none
+		sourceColumn: requested
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column promised
+		dataType: dateTime
+		lineageTag: d4e38879-786f-5903-a42b-6eb19922a4ae
+		summarizeBy: none
+		sourceColumn: promised
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column arrived
+		dataType: dateTime
+		lineageTag: 5d10da06-256b-533a-a59c-62b473316d78
+		summarizeBy: none
+		sourceColumn: arrived
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column daysLate
+		dataType: int64
+		lineageTag: 972c96d9-5f58-5444-ac22-940c4195c53c
+		summarizeBy: none
+		sourceColumn: daysLate
+
+	column onRequest
+		dataType: string
+		lineageTag: 0c603c05-f192-5195-8bc9-16b2278284da
+		summarizeBy: none
+		sourceColumn: onRequest
+
+	column onPromise
+		dataType: string
+		lineageTag: 507fb389-8276-5575-8c3e-957899b5dec9
+		summarizeBy: none
+		sourceColumn: onPromise
+
+	column part
+		dataType: string
+		lineageTag: ae3f53cd-ed35-50f4-bb15-bc23f0802fa5
+		summarizeBy: none
+		sourceColumn: part
+
+	column units
+		dataType: int64
+		lineageTag: f8aedfc0-83b9-5c9b-82db-f14b67d96473
+		summarizeBy: none
+		sourceColumn: units
+
+	column ordersWaiting
+		dataType: int64
+		lineageTag: 03b8931b-3349-51d9-b9a4-127ad874ef4a
+		summarizeBy: none
+		sourceColumn: ordersWaiting
+
+	column carrier
+		dataType: string
+		lineageTag: cac9ba0b-d04b-5291-926d-0bb1b4be6f51
+		summarizeBy: none
+		sourceColumn: carrier
+
+	column daysOverdue
+		dataType: int64
+		lineageTag: 04c8d14d-cd66-5115-82c1-f3cce0a9b1ea
+		summarizeBy: none
+		sourceColumn: daysOverdue
+
+	column kmLeft
+		dataType: int64
+		lineageTag: 4eaf116f-db7a-5894-a902-ab6b9a086751
+		summarizeBy: none
+		sourceColumn: kmLeft
+
+	column askFirst
+		dataType: string
+		lineageTag: 063b36a5-9222-52a4-942c-784ffb652813
+		summarizeBy: none
+		sourceColumn: askFirst
+
+	column ordersReleased
+		dataType: int64
+		lineageTag: 2fc1b4a5-5bbb-51a9-a59b-26e0c4119660
+		summarizeBy: none
+		sourceColumn: ordersReleased
+
+	column releasedDueSoon
+		dataType: int64
+		lineageTag: 079a5add-f98e-528a-9a8b-54c274ea1c69
+		summarizeBy: none
+		sourceColumn: releasedDueSoon
+
+	column valueReleased
+		dataType: double
+		lineageTag: dbca8e66-25eb-5ebf-bc36-92d6a2017b26
+		summarizeBy: none
+		sourceColumn: valueReleased
+
+	column dueWhileAway
+		dataType: int64
+		lineageTag: e161b385-1090-5eab-9505-830796eba66b
+		summarizeBy: none
+		sourceColumn: dueWhileAway
+
+	column callOrder
+		dataType: int64
+		lineageTag: 8a80c9e8-7d73-5ad7-af87-b1f050428631
+		summarizeBy: none
+		sourceColumn: callOrder
+
+	column orderId
+		dataType: string
+		lineageTag: d6898a7a-1a9a-5245-a48e-047eea54da8c
+		summarizeBy: none
+		sourceColumn: orderId
+
+	column storeOrder
+		dataType: string
+		lineageTag: 5e451d66-d0d1-52b9-8e1c-65295e1d08ca
+		summarizeBy: none
+		sourceColumn: storeOrder
+
+	column store
+		dataType: string
+		lineageTag: 6ebc63e6-2480-5aef-bab5-ac64df52ef5d
+		summarizeBy: none
+		sourceColumn: store
+
+	column shipBy
+		dataType: dateTime
+		lineageTag: 6ba4241f-fcf5-5953-b874-8982e6ef86a6
+		summarizeBy: none
+		sourceColumn: shipBy
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column orderState
+		dataType: string
+		lineageTag: 4b8c3df0-2b68-512f-bf65-2a80cb0dc7c9
+		summarizeBy: none
+		sourceColumn: orderState
+
+	column waitsFor
+		dataType: string
+		lineageTag: a8c29884-5ee0-5950-baff-ca05e5336181
+		summarizeBy: none
+		sourceColumn: waitsFor
+
+	column unitsOnTruck
+		dataType: int64
+		lineageTag: 19cfee01-323f-5dc6-9516-ccb9c2d6f902
+		summarizeBy: none
+		sourceColumn: unitsOnTruck
+
+	column missing
+		dataType: int64
+		lineageTag: d361328f-256a-5a2d-9e0e-13342e4d14f3
+		summarizeBy: none
+		sourceColumn: missing
+
+	column openValue
+		dataType: double
+		lineageTag: 3054c1d1-7912-5b19-bef1-dd27c58dcb93
+		summarizeBy: none
+		sourceColumn: openValue
+
+	partition 'Report data' = m
+		mode: import
+		source =
+				let
+				    Source = IntersystemsHealthInsight.Database(Server, Port, Namespace, "No", "Yes"),
+				    Tables = Source{[Key = "tables"]}[Data],
+				    Views = Tables{[Name = "SinceFriday_BI"]}[Data],
+				    Data = Views{[Name = "Report"]}[Data],
+				    Typed = Table.TransformColumnTypes(Data, {{"businessDate", type date}, {"supplierId", type text}, {"supplier", type text}, {"truckId", type text}, {"truck", type text}, {"state", type text}, {"due", type date}, {"requested", type date}, {"promised", type date}, {"arrived", type date}, {"daysLate", Int64.Type}, {"onRequest", type text}, {"onPromise", type text}, {"part", type text}, {"units", Int64.Type}, {"ordersWaiting", Int64.Type}, {"carrier", type text}, {"daysOverdue", Int64.Type}, {"kmLeft", Int64.Type}, {"askFirst", type text}, {"ordersReleased", Int64.Type}, {"releasedDueSoon", Int64.Type}, {"valueReleased", type number}, {"dueWhileAway", Int64.Type}, {"callOrder", Int64.Type}, {"orderId", type text}, {"storeOrder", type text}, {"store", type text}, {"shipBy", type date}, {"orderState", type text}, {"waitsFor", type text}, {"unitsOnTruck", Int64.Type}, {"missing", Int64.Type}, {"openValue", type number}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

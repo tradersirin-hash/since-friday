@@ -1,0 +1,14 @@
+relationship 153033a4-98b9-5e91-b6ae-1dec4cc9ba6a
+	fromColumn: Truck.supplierId
+	toColumn: Supplier.supplierId
+
+relationship 9644c830-cc6b-51a7-b80b-20deb241f65a
+	fromCardinality: one
+	crossFilteringBehavior: bothDirections
+	fromColumn: 'Overdue truck'.truckId
+	toColumn: Truck.truckId
+
+relationship e5e4ea01-56a3-59a4-ad2d-b9e042ee3d0d
+	fromColumn: 'Stuck order'.truckId
+	toColumn: 'Overdue truck'.truckId
+

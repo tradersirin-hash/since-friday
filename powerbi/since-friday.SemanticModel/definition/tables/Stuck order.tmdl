@@ -1,0 +1,133 @@
+/// Store orders that wait for a part on an overdue truck: one row per order, part and truck. Count orders, not rows.
+table 'Stuck order'
+	lineageTag: 7e521313-83b6-54dd-890c-2141dfc90067
+
+	/// Store orders that wait for a part on these trucks.
+	measure 'Orders stuck' = DISTINCTCOUNTNOBLANK ( 'Stuck order'[orderId] ) + 0
+		formatString: #,0
+		lineageTag: 54654e56-9f3b-51e1-a0ce-2cba48e98a9f
+
+	measure 'Orders stuck and due by today' = CALCULATE ( [Orders stuck], 'Stuck order'[State] IN { "Late", "Due today" } ) + 0
+		formatString: #,0
+		lineageTag: 832b75d9-db73-5cb4-a59e-ae37b810fd28
+
+	measure 'Value stuck' = SUMX ( SUMMARIZE ( 'Stuck order', 'Stuck order'[orderId], 'Stuck order'[Value] ), 'Stuck order'[Value] ) + 0
+		formatString: $#,0
+		lineageTag: ca4a6d31-c054-569f-9c81-5a4c04da8c2a
+
+	/// What these orders lack, every order once.
+	measure 'Units missing for them' = SUMX ( SUMMARIZE ( 'Stuck order', 'Stuck order'[orderId], 'Stuck order'[Waits for], 'Stuck order'[Units missing] ), 'Stuck order'[Units missing] )
+		formatString: #,0
+		lineageTag: 9f2b292b-0e36-5d35-bc7b-962906b9472f
+
+	/// What the overdue trucks carry of these parts, every truck once.
+	measure 'Units on the trucks' = SUMX ( SUMMARIZE ( 'Stuck order', 'Stuck order'[truckId], 'Stuck order'[Waits for], 'Stuck order'[Units on the truck] ), 'Stuck order'[Units on the truck] )
+		formatString: #,0
+		lineageTag: 7853fd6c-c812-5bc5-b1ec-4998dfd70d86
+
+	/// Colour of the number of orders that are late or due today.
+	measure 'Due ink' = IF ( [Orders stuck and due by today] > 0, "#C22F30", "#16211C" )
+		lineageTag: 5d4e5017-f136-54b8-9f67-67b4f389f3d9
+
+	/// Colour of the state of an order.
+	measure 'State ink' = IF ( MAX ( 'Stuck order'[State] ) = "Later", "#16211C", "#C22F30" )
+		lineageTag: e6d6566a-40dc-502c-b282-489cb9a05015
+
+	measure 'Value stuck, in words' = "worth " & FORMAT ( [Value stuck], "$#,0", "en-US" )
+		lineageTag: 572ec540-178f-5f11-a0b1-f703ef4d1691
+
+	column truckId
+		dataType: string
+		isHidden
+		lineageTag: a24dc848-d63d-5204-9c08-d27958c4cf51
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [truckId]
+
+	column orderId
+		dataType: string
+		isHidden
+		lineageTag: 2d33e82c-3d70-5321-ad5c-6cc75a8c4c26
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [orderId]
+
+	column Order
+		dataType: string
+		lineageTag: 77c64078-c356-5e08-8d72-c8a03b3ece6a
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Order]
+
+	column Store
+		dataType: string
+		lineageTag: a6d9b17a-dc13-5176-9962-eecafd29b757
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Store]
+
+	column 'Ship by'
+		dataType: dateTime
+		formatString: ddd d MMM
+		lineageTag: ac51e1e5-56ac-500d-84d8-6e88beb4fa48
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Ship by]
+
+	column State
+		dataType: string
+		lineageTag: 868dd908-b365-5b57-9dc7-59657a19538e
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [State]
+
+	column 'Waits for'
+		dataType: string
+		lineageTag: 5d4c69e2-1f23-5e23-8ee6-0c7bcd4ae69a
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Waits for]
+
+	column 'Units on the truck'
+		dataType: int64
+		formatString: #,0
+		lineageTag: 8122cf30-7571-5aa4-92c4-3954364b462c
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Units on the truck]
+
+	column 'Units missing'
+		dataType: int64
+		formatString: #,0
+		lineageTag: 69e5c97d-be05-5156-a1ef-bf091101e743
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Units missing]
+
+	column Value
+		dataType: double
+		formatString: $#,0
+		lineageTag: 6bf5c122-e8eb-598a-9932-d67f3aa5c6fe
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Value]
+
+	partition 'Stuck order' = calculated
+		mode: import
+		source =
+				DISTINCT (
+					SELECTCOLUMNS (
+						FILTER ( 'Report data', NOT ISBLANK ( 'Report data'[orderId] ) ),
+						"truckId", 'Report data'[truckId],
+						"orderId", 'Report data'[orderId],
+						"Order", 'Report data'[storeOrder],
+						"Store", 'Report data'[store],
+						"Ship by", 'Report data'[shipBy],
+						"State", 'Report data'[orderState],
+						"Waits for", 'Report data'[waitsFor],
+						"Units on the truck", 'Report data'[unitsOnTruck],
+						"Units missing", 'Report data'[missing],
+						"Value", 'Report data'[openValue]
+					)
+				)
+

@@ -1,0 +1,36 @@
+{
+  "name": "Since Friday",
+  "dataColors": [
+    "#257DE0",
+    "#A9B4AE",
+    "#155E45",
+    "#B8690B",
+    "#7A5CC2",
+    "#0F8A8A"
+  ],
+  "foreground": "#16211C",
+  "foregroundNeutralSecondary": "#55635C",
+  "background": "#FFFFFF",
+  "backgroundLight": "#EEF1EF",
+  "tableAccent": "#155E45",
+  "good": "#0F7A2A",
+  "neutral": "#9A6200",
+  "bad": "#C22F30",
+  "textClasses": {
+    "label": {
+      "fontFace": "Segoe UI",
+      "fontSize": 9,
+      "color": "#16211C"
+    },
+    "title": {
+      "fontFace": "Segoe UI Semibold",
+      "fontSize": 11,
+      "color": "#16211C"
+    },
+    "callout": {
+      "fontFace": "Segoe UI Semibold",
+      "fontSize": 22,
+      "color": "#16211C"
+    }
+  }
+}

@@ -1,0 +1,183 @@
+/// Trucks that were due before the business date and have no receipt.
+table 'Overdue truck'
+	lineageTag: b1880fd0-20c5-5b52-a786-577bd16ea3d6
+
+	measure 'Overdue trucks' = COUNTROWS ( 'Overdue truck' ) + 0
+		formatString: #,0
+		lineageTag: 30e666d2-a810-5278-96af-7ebe33a66f10
+
+	measure 'Overdue since the last working day' = SUM ( 'Overdue truck'[Came due since the last working day] ) & " came due while you were away"
+		lineageTag: 663fc9d3-d450-5740-af80-6af537adaa5d
+
+	/// Whom to ask about the first truck in the list.
+	measure 'First call' =
+			VAR topRow = MIN ( 'Overdue truck'[#] )
+			VAR topWho = CALCULATE ( SELECTEDVALUE ( 'Overdue truck'[Ask first] ), 'Overdue truck'[#] = topRow )
+			RETURN
+				IF ( ISBLANK ( topRow ), "No truck is overdue: nobody to call", "First: " & LOWER ( LEFT ( topWho, 1 ) ) & MID ( topWho, 2, 200 ) )
+		lineageTag: 6a85e53b-4099-5575-bed5-6162ef2a63bc
+
+	/// Which truck, what is on it and where it was last seen.
+	measure 'First call, the truck' =
+			VAR topRow = MIN ( 'Overdue truck'[#] )
+			VAR topId = CALCULATE ( SELECTEDVALUE ( 'Overdue truck'[truckId] ), 'Overdue truck'[#] = topRow )
+			VAR topDays = CALCULATE ( SELECTEDVALUE ( 'Overdue truck'[Days overdue] ), 'Overdue truck'[#] = topRow )
+			VAR topKm = CALCULATE ( SELECTEDVALUE ( 'Overdue truck'[Km away] ), 'Overdue truck'[#] = topRow )
+			VAR topUnits = CALCULATE ( SELECTEDVALUE ( 'Overdue truck'[Units] ), 'Overdue truck'[#] = topRow )
+			VAR topPart = CALCULATE ( SELECTEDVALUE ( 'Overdue truck'[Part] ), 'Overdue truck'[#] = topRow )
+			RETURN
+				IF (
+					NOT ISBLANK ( topRow ),
+					"Truck " & LOOKUPVALUE ( Truck[Truck], Truck[truckId], topId ) & " from "
+						& LOOKUPVALUE ( Supplier[Supplier], Supplier[supplierId], LOOKUPVALUE ( Truck[supplierId], Truck[truckId], topId ) )
+						& " with " & FORMAT ( topUnits, "#,0", "en-US" ) & " x " & topPart & ". "
+						& topDays & IF ( topDays = 1, " day", " days" ) & " overdue"
+						& IF ( ISBLANK ( topKm ), "", ", last seen " & FORMAT ( topKm, "#,0", "en-US" ) & " km away" ) & "."
+				)
+		lineageTag: dbc53c21-2a1a-5ae5-826b-69af1e4b4a39
+
+	/// What the truck would change.
+	measure 'First call, the reason' =
+			VAR topRow = MIN ( 'Overdue truck'[#] )
+			VAR topReleased = CALCULATE ( SELECTEDVALUE ( 'Overdue truck'[Orders it releases] ), 'Overdue truck'[#] = topRow )
+			VAR topSoon = CALCULATE ( SELECTEDVALUE ( 'Overdue truck'[Of these due within a week] ), 'Overdue truck'[#] = topRow )
+			VAR topWorth = CALCULATE ( SELECTEDVALUE ( 'Overdue truck'[Value it releases] ), 'Overdue truck'[#] = topRow )
+			RETURN
+				SWITCH (
+					TRUE (),
+					ISBLANK ( topRow ), " ",
+					topReleased > 0,
+						"This truck alone releases " & FORMAT ( topReleased, "#,0", "en-US" ) & " waiting store orders worth $" & FORMAT ( topWorth, "#,0", "en-US" )
+							& IF ( topSoon > 0, ", " & topSoon & " of them due within a week.", ". None of them is due within a week." ),
+					"No store order waits for it, so this call can wait."
+				)
+		lineageTag: b0bf187a-f9e8-5143-bf27-771aaf2cf854
+
+	/// Colour of the number of waiting orders.
+	measure 'Waiting ink' = IF ( MAX ( 'Overdue truck'[Orders waiting for the part] ) > 0, "#C22F30", "#55635C" )
+		lineageTag: b1b208d6-e9b9-5734-bbd8-9f9483c17b5d
+
+	column truckId
+		dataType: string
+		isHidden
+		lineageTag: 921a8f75-f382-5270-92c0-ba1d0a677f4a
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [truckId]
+
+	column Part
+		dataType: string
+		lineageTag: 3917fb0b-c37a-5ce8-8f1f-dbab5e0870ab
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Part]
+
+	column Units
+		dataType: int64
+		formatString: #,0
+		lineageTag: d0fc63c9-6969-54e0-a5bf-b40d1d50970d
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Units]
+
+	column 'Orders waiting for the part'
+		dataType: int64
+		formatString: #,0
+		lineageTag: 2759cff5-6029-554c-a662-4248eb4be886
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Orders waiting for the part]
+
+	column Carrier
+		dataType: string
+		lineageTag: 9d4475c5-4414-52cd-810f-c2b0844696be
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Carrier]
+
+	column 'Days overdue'
+		dataType: int64
+		formatString: 0
+		lineageTag: e3939db5-c120-53ae-ab7c-62a07f079a02
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Days overdue]
+
+	column 'Km away'
+		dataType: int64
+		formatString: #,0
+		lineageTag: 0381c2fc-ed33-5692-91b1-a91dce33585b
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Km away]
+
+	column 'Ask first'
+		dataType: string
+		lineageTag: edd6f60e-ec35-58b8-bdcd-964e696783c9
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Ask first]
+
+	column 'Orders it releases'
+		dataType: int64
+		formatString: #,0
+		lineageTag: 628897cb-f294-5b11-b1f0-a54d53f8a07d
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Orders it releases]
+
+	column 'Of these due within a week'
+		dataType: int64
+		formatString: #,0
+		lineageTag: 87885a52-9d9d-5162-ae5e-53264fa2b3d2
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Of these due within a week]
+
+	column 'Value it releases'
+		dataType: double
+		formatString: $#,0
+		lineageTag: fd7cdd7e-539a-54b5-a32f-e734f196903f
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Value it releases]
+
+	column 'Came due since the last working day'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 75d6e0f4-d218-5051-8fa5-bd2e634f33ec
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Came due since the last working day]
+
+	column '#'
+		dataType: int64
+		formatString: 0
+		lineageTag: aa5b63c5-385d-5f24-8dae-f0213b99218c
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [#]
+
+	partition 'Overdue truck' = calculated
+		mode: import
+		source =
+				DISTINCT (
+					SELECTCOLUMNS (
+						FILTER ( 'Report data', NOT ISBLANK ( 'Report data'[callOrder] ) ),
+						"truckId", 'Report data'[truckId],
+						"Part", 'Report data'[part],
+						"Units", 'Report data'[units],
+						"Orders waiting for the part", 'Report data'[ordersWaiting],
+						"Carrier", 'Report data'[carrier],
+						"Days overdue", 'Report data'[daysOverdue],
+						"Km away", 'Report data'[kmLeft],
+						"Ask first", 'Report data'[askFirst],
+						"Orders it releases", 'Report data'[ordersReleased],
+						"Of these due within a week", 'Report data'[releasedDueSoon],
+						"Value it releases", 'Report data'[valueReleased],
+						"Came due since the last working day", 'Report data'[dueWhileAway],
+						"#", 'Report data'[callOrder]
+					)
+				)
+
