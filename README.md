@@ -12,6 +12,8 @@ Then open **http://localhost:52773/sincefriday/**. No login, no API key, no shel
 
 ![Monday morning: what is new, what got worse, what to do](docs/img/monday.png)
 
+**[Watch the demo on YouTube](https://youtu.be/n57MkDq3k4Y)** (2:43, captions, no sound)
+
 Entry for the InterSystems Programming Contest "The Holiday Rush: Supply Chain".
 
 - [Five minutes as Sam](#five-minutes-as-sam)
@@ -173,7 +175,7 @@ How it is built, which SCO problems we met and what we did about them: [docs/ARC
 | Complete the Survey | | |
 | First Article on Developer Community | | |
 | Second Article on Developer Community | | |
-| Video | | |
+| Video | [Sam's Friday evening and Monday morning, 2:43, with captions and no sound](https://youtu.be/n57MkDq3k4Y) | + |
 
 ## What is real and what is invented
 
