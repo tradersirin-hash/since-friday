@@ -115,7 +115,7 @@ Sam picks a supplier, and everything follows: the first call, how often this sup
 2. A new container starts on Friday. Press *Monday 14 Dec* on the page to get the numbers you see here.
 3. In Power BI press *Home → Refresh*. When it asks, take *Basic* with the user `superuser` and the password `SYS`.
 
-The report shows the business date it holds at the top. The data comes through the connector *InterSystems Health Insight* from one SQL view, [Report](src/cls/SinceFriday/BI/Report.cls), which calls the same rules as the page. It is a single query because the Community Edition takes eight connections at a time. If port 1972 is taken, set `SF_SQL_PORT` and change *Port* under *Transform data → Edit parameters*. [powerbi/](powerbi/) also holds the report as text, a Power BI project (`since-friday.pbip`).
+The report shows the business date it holds at the top. The data comes through the connector *InterSystems Health Insight* from one SQL view, [Report](src/cls/SinceFriday/BI/Report.cls), which calls the same rules as the page. It is a single query because the Community Edition takes eight connections at a time; a refresh needs two or three of them. If it still says *License Violation*, close other SQL connections and refresh again. If port 1972 is taken, set `SF_SQL_PORT` and change *Port* under *Transform data → Edit parameters*. [powerbi/](powerbi/) also holds the report as text, a Power BI project (`since-friday.pbip`).
 
 ## Install
 
