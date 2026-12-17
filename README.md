@@ -143,6 +143,7 @@ The report shows the business date it holds at the top. The data comes through t
 | To see what happens when the weather service fails | the same with `WEATHER_FAIL=1` |
 | Start again from Friday | *Rules → Start again from Friday 11 December* on the page |
 | Stop and remove | `docker compose down` |
+| Put it online, with everything but the page closed | [docker/online/README.md](docker/online/README.md) |
 
 The page opens without a login because the port is only reachable from your own computer. The code behind it runs with its own IRIS role, not with `%All`.
 

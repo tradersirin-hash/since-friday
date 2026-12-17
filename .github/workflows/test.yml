@@ -23,6 +23,12 @@ jobs:
       - if: success() || failure()
         run: |
           echo 'do ##class(SinceFriday.Tests.Rules).Run() halt' | docker compose exec -T sco iris session IRIS -U SC | tee /dev/stderr | grep -qE "Rules: ([0-9]+) of \1 tests passed"
+      - name: The same image as an online demo, see docker/online/README.md
+        run: |
+          docker run -d --name online -p 127.0.0.1:52790:52773 since-friday --check-caps false --ISCAgent false
+          timeout 300 bash -c 'until docker exec online iris list 2>/dev/null | grep -q running; do sleep 2; done'
+          docker exec online iris session IRIS -U SC "##class(SinceFriday.Online.Server).Start()" | tee /dev/stderr | grep -q "Since Friday is online"
+          python3 tests/online/test_online.py http://127.0.0.1:52790 -v
       - if: failure()
         run: |
           echo 'do ##class(SinceFriday.Tests.Rules).Errors() halt' | docker compose exec -T sco iris session IRIS -U SC || true

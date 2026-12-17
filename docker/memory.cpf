@@ -1,0 +1,5 @@
+# IRIS sizes its memory after the whole machine, not after the limit of its container. The data of this
+# project fits in 256 MB, so it takes that much on every machine.
+[config]
+globals=0,0,256,0,0,0
+routines=64
