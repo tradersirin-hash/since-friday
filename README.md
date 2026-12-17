@@ -19,6 +19,7 @@ Entry for the InterSystems Programming Contest "The Holiday Rush: Supply Chain".
 - [Five minutes as Sam](#five-minutes-as-sam)
 - [The four tasks](#the-four-tasks)
 - [The lot API and the 21st day](#the-lot-api-and-the-21st-day)
+- [Trucks that suppliers announce (OASIS UBL)](#trucks-that-suppliers-announce-oasis-ubl)
 - [PDF from any IRIS BI dashboard](#pdf-from-any-iris-bi-dashboard)
 - [Power BI: whom do I call first?](#power-bi-whom-do-i-call-first)
 - [Install](#install)
@@ -77,13 +78,25 @@ The task says: skip lots that expire *within the next 3 weeks*. Does a lot that 
 | **21** | **skipped** | **ships** |
 | 22 and more | ships | ships |
 
-"Today" is the business date, 11 December 2026 at the start, as the organisers asked. `asOf` and `minDays` change it for one call. All 18 routes are described in [web/openapi.json](web/openapi.json).
+"Today" is the business date, 11 December 2026 at the start, as the organisers asked. `asOf` and `minDays` change it for one call. All 21 routes are described in [web/openapi.json](web/openapi.json).
+
+## Trucks that suppliers announce (OASIS UBL)
+
+**Nobody types the weekend trucks by hand, and the supplier gets the shortage in writing.** A supplier sends its packing list as an OASIS UBL 2.1 *DespatchAdvice*. Since Friday checks it, and SCO expects one more truck, with its lots and expiry dates. When Sam books the truck in, the supplier gets a UBL *ReceiptAdvice*: what came, what is short, what goes back and why.
+
+![Booking in an announced truck: lots and dates are filled in, and an old lot goes back](docs/img/ubl.png)
+
+1. Under *Trucks the suppliers announced* press *Use the sample*. North Pole Confections comes on Monday with 1,010 units. One lot is marked already: it expires 17 days after it arrives, too late for a store.
+2. Press *Monday 14 Dec*, then *It is here: book it in*. Lots and dates are filled in. Change what is different and send the old lot back.
+3. *Receipt for the supplier* downloads the ReceiptAdvice. The production has put the same document into the folder `ubl/out`.
+
+It is an integration example to copy: both documents use the official namespaces and are checked against the [official OASIS schemas](ubl/xsd), and they run through SCO's own production, by REST or by a folder. Wrong documents are refused as a whole, with a list of what is wrong. The same document twice is still one truck. [ubl/README.md](ubl/README.md) has the samples, the mapping to SCO and the parts you can take into your own IRIS project.
 
 ## PDF from any IRIS BI dashboard
 
 A warehouse runs on paper: nobody carries a laptop between the racks. So Sam prints the handover, ticks the boxes while walking, and hangs the supplier chart on the wall for the Monday meeting.
 
-The print control of IRIS BI prints one widget at a time and needs Java on the server. The idea [DPI-I-282, "PDF reports for IRIS BI"](https://ideas.intersystems.com/ideas/DPI-I-282), marked as Community Opportunity, asks for more: put the widgets of a dashboard on one sheet or on several, and print that as a PDF. Since Friday does it for **every** dashboard in the namespace, not only its own. On the page it is behind the button *Print*; as an API:
+The print control of IRIS BI prints one widget at a time and needs Java on the server. Since Friday puts the widgets of a dashboard on one sheet or on several and prints that as a PDF. It does so for **every** IRIS BI dashboard in the namespace, not only its own. It reads the dashboards of IRIS BI themselves; it is not part of DeepSeeWeb and does not print from there. On the page it is behind the button *Print*; as an API:
 
 ```
 GET /sincefriday/api/v1/dashboards
@@ -166,7 +179,7 @@ Installed this way, the page asks for an IRIS user and the weather comes live fr
 docker compose exec sco python3 -m unittest discover -s tests/system
 ```
 
-This plays the whole story through the API and compares every number with a second calculation, [tests/system/csv_oracle.py](tests/system/csv_oracle.py), which reads nothing but the CSV files. It sets the business date back to Friday first. The tests in `tests/unit` need no container, only Python: `python -m unittest discover -s tests/unit`. [GitHub Actions](.github/workflows/test.yml) runs both from a clean clone, with the three lines from the top of this page.
+This plays the whole story through the API and compares every number with a second calculation, [tests/system/csv_oracle.py](tests/system/csv_oracle.py), which reads nothing but the CSV files. It also sends right, wrong and hostile supplier documents. It sets the business date back to Friday first. The tests in `tests/unit` need no container, only Python: `python -m unittest discover -s tests/unit`. [GitHub Actions](.github/workflows/test.yml) runs both from a clean clone, with the three lines from the top of this page.
 
 A few numbers to compare with other solutions, all for 11 December with the default rules:
 
@@ -189,7 +202,7 @@ How it is built, which SCO problems we met and what we did about them: [docs/ARC
 | Docker Container Usage | [Dockerfile](Dockerfile), [compose.yaml](compose.yaml), one command: [Install](#install) | + |
 | IPM Package Deployment | [module.xml](module.xml), [how to install it and how to see that it worked](#with-ipm) | + |
 | Online Demo | | |
-| Implement an InterSystems Community Idea | [DPI-I-282, PDF reports for IRIS BI](https://ideas.intersystems.com/ideas/DPI-I-282): [what it does and why Sam prints](#pdf-from-any-iris-bi-dashboard), [Sheet.cls](src/cls/SinceFriday/Sheet.cls) | + |
+| Implement an InterSystems Community Idea | [DP-I-165, OASIS UBL integration example](https://ideas.intersystems.com/ideas/DP-I-165): [what it does for Sam](#trucks-that-suppliers-announce-oasis-ubl), [samples, mapping and how to copy it](ubl/README.md), [src/cls/SinceFriday/UBL](src/cls/SinceFriday/UBL) | + |
 | Find a Bug in Supply Chain Orchestrator | Two reports with steps to reproduce: [an analysis call without a body answers HTTP 500](https://github.com/intersystems-community/sco-bug-reports/issues/83) and [a second request marks a finished analysis as failed](https://github.com/intersystems-community/sco-bug-reports/issues/84) | + |
 | Complete the Survey | Completed on 16 December 2026, with the link to our Open Exchange page as the project | + |
 | First Article on Developer Community | | |
@@ -200,8 +213,9 @@ How it is built, which SCO problems we met and what we did about them: [docs/ARC
 
 - The orders, shipments, lots and suppliers are the contest data, unchanged.
 - **Zones, bins, humidity limits and the weekend dock sheet are invented by us**, because the contest data says what is on the shelf but not where, nor what it can stand. [data/README.md](data/README.md) lists every file. The humidity limits are plausible values for planning, not a food-safety source.
+- The supplier's despatch advice in [ubl/samples](ubl/samples) is invented. The supplier, the purchase order and the items in it are contest data, and the schemas are the official ones.
 - The recorded weather is real Open-Meteo data for the coordinates of CrunchCo's warehouse in the contest data. The temperature near the dock (13 °C) is an assumption.
 - The packing plan is ours: earliest promised ship date first, oldest usable lot first, an order is ready only when all its parts are there. SCO has no such plan in the Community Edition.
 - 16 of the 520 open orders have nothing left to pack; they only wait for somebody to close them. The page says so where it matters.
 
-Licence: [MIT](LICENSE). Weather data by [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). InterSystems, IRIS and Supply Chain Orchestrator are trademarks of InterSystems Corporation; this project is not an InterSystems product.
+Licence: [MIT](LICENSE). Weather data by [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). UBL schemas © OASIS Open, [notice](ubl/xsd/NOTICE.txt). InterSystems, IRIS and Supply Chain Orchestrator are trademarks of InterSystems Corporation; this project is not an InterSystems product.

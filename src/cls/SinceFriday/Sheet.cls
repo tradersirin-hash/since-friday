@@ -1,5 +1,5 @@
 /// IRIS BI dashboards on paper: any dashboard of this namespace as a PDF, on one sheet or on several,
-/// with the widgets you choose. This is idea DPI-I-282 of the InterSystems Ideas Portal.
+/// with the widgets you choose.
 /// The drawing is in src/python/sincefriday_sheet.py and needs no extra package.
 Class SinceFriday.Sheet [ Abstract, Final ]
 {

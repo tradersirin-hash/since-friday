@@ -152,7 +152,7 @@ function issueRow(issue, group) {
         h("li", { class: option.recommended ? "first" : "" }, h("b", {}, option.name), option.description,
           option.cost ? h("span", { class: "cost" }, ` At stake: ${money.format(option.cost)}.`) : null))) : null,
       closed ? null : h("div", { class: "actions" },
-        issue.bookable ? h("button", { type: "button", onclick: () => bookIn(issue) }, "It is here: book it in") : null,
+        issue.bookable ? h("button", { type: "button", onclick: () => bookIn(issue.facts) }, "It is here: book it in") : null,
         issue.type === "SupplyShipment" ? h("button", { type: "button", class: "quiet", onclick: (event) => copyQuestion(event, issue) }, "Copy a message to the carrier") : null,
         h("button", { type: "button", class: "quiet", onclick: () => closeIssue(issue) }, "Close with a note")),
       h("p", { class: "trace" }, `SCO issue ${issue.uid} from Business KPI ${issue.kpi}, about ${issue.type} ${issue.facts.uid}`)));
@@ -187,27 +187,93 @@ function closeIssue(issue) {
   note.focus();
 }
 
-function bookIn(issue) {
-  const { facts } = issue;
+const daysLeft = (expires, day) => Math.round((Date.parse(expires) - Date.parse(day)) / 86400000);
+
+/** Why a lot that comes in on this day cannot go to a store, or "". The same rule as on the server. */
+function tooLate(expires, day) {
+  const left = daysLeft(expires, day), { minDays, boundary } = page.rule;
+  if (!expires || (boundary === "ship" ? left >= minDays : left > minDays)) return "";
+  return `expires ${shortDay(expires)}, ${left < 0 ? "before it arrived" : `${plural(left, "day")} after it arrived`}: too late for a store`;
+}
+
+function bookIn(facts) {
+  const announced = facts.load.some((line) => line.lotNumber || line.expires);
   const arrived = h("input", { id: "arrived", type: "datetime-local", required: true, value: `${page.day.date}T06:30`, max: `${page.day.date}T23:59` });
-  const lines = facts.load.map((line, index) => ({
-    part: line.part,
-    received: h("input", { id: `q${index}`, type: "number", min: 0, step: 1, required: true, value: line.quantity }),
-    expires: h("input", { id: `e${index}`, type: "date" }),
-    name: line.name, index,
-  }));
-  openDialog("Book the truck in", h("form", { style: "display:grid;gap:14px", onsubmit: (event) => {
+  const why = h("input", { id: "why", maxlength: 500 });
+  const reason = h("div", { hidden: true }, h("label", { for: "why" }, "Why does it go back? The supplier reads this on the receipt."), why);
+  const lines = facts.load.map((line, index) => {
+    const received = h("input", { id: `q${index}`, type: "number", min: 0, step: 1, required: true, value: line.quantity });
+    const rejected = h("input", { id: `r${index}`, type: "number", min: 0, step: 1, required: true, value: 0 });
+    const expires = h("input", { id: `e${index}`, type: "date", value: line.expires ?? "" });
+    const note = h("p", { class: "note" });
+    return { line, index, received, rejected, expires, note };
+  });
+  const check = () => {
+    const day = arrived.value.slice(0, 10), back = lines.filter((row) => Number(row.rejected.value) > 0);
+    for (const row of lines) {
+      row.rejected.max = row.received.value;
+      const late = tooLate(row.expires.value, day);
+      row.note.textContent = late && `This lot ${late}.`;
+      row.note.hidden = !late;
+    }
+    reason.hidden = !back.length;
+    why.required = back.length > 0;
+    const [first] = back.map((row) => tooLate(row.expires.value, day)).filter(Boolean);
+    if (back.length && !why.value && first) why.value = first[0].toUpperCase() + first.slice(1);
+  };
+  openDialog("Book the truck in", h("form", { style: "display:grid;gap:14px", oninput: (event) => { if (event.target !== why) check(); }, onsubmit: (event) => {
     event.preventDefault();
     $("dialog").close();
     change("Booking in, then working out which orders this frees", () => post(`trucks/${encodeURIComponent(facts.uid)}/receipt`, {
       arrived: `${arrived.value.replace("T", " ")}:00`,
-      lines: lines.map((line) => ({ part: line.part, received: Number(line.received.value), expires: line.expires.value })),
+      lines: lines.map(({ line, received, rejected, expires }) => ({ line: line.line, part: line.part, received: Number(received.value), rejected: Number(rejected.value),
+        reason: Number(rejected.value) ? why.value : "", expires: expires.value })),
     }));
-  } }, h("p", {}, `${facts.supplier} with ${facts.carrier}, due ${facts.dueName}. Leave the expiry date empty when the label is not at hand; the lot is then picked last.`),
+  } }, h("p", {}, `${facts.supplier}${facts.carrier ? ` with ${facts.carrier}` : ""}, due ${facts.dueName}. ${announced ? "Units, lots and dates are what the supplier sent. Change what is different." : "Leave the expiry date empty when the label is not at hand; the lot is then picked last."}`),
   h("div", {}, h("label", { for: "arrived" }, "Arrived"), arrived),
-  lines.map((line) => h("div", { class: "line" }, h("span", {}, line.name),
-    h("div", {}, h("label", { for: `q${line.index}` }, "Units"), line.received), h("div", {}, h("label", { for: `e${line.index}` }, "Expires"), line.expires))),
+  lines.map((row) => h("div", { class: "line" }, h("span", {}, row.line.name, row.line.lotNumber ? h("span", { class: "lot" }, `Lot ${row.line.lotNumber}`) : null),
+    h("div", {}, h("label", { for: row.received.id }, "Came"), row.received), h("div", {}, h("label", { for: row.rejected.id }, "Goes back"), row.rejected),
+    h("div", {}, h("label", { for: row.expires.id }, "Expires"), row.expires), row.note)),
+  reason,
   h("p", {}, h("button", {}, "Book it in"))));
+  check();
+}
+
+// ---------------------------------------------------------------- trucks the suppliers announced
+
+function renderAnnounced() {
+  const file = h("input", { type: "file", id: "advice-file", accept: ".xml,application/xml,text/xml", onchange: () => { if (file.files[0]) announce(file.files[0]); } });
+  put($("announced"),
+    page.announced.map(announcedRow),
+    page.announced.length ? null : h("p", {}, "A supplier can send its packing list ahead. The truck is then expected here with its lots and dates, and nobody has to type it in."),
+    h("div", { class: "actions" }, file, h("label", { for: "advice-file", class: "button quiet" }, "Choose a despatch advice"),
+      page.announced.length ? null : h("button", { type: "button", class: "quiet", onclick: async () => announce(await (await fetch(`${API}despatch-advices/sample`)).blob()) }, "Use the sample")));
+}
+
+function announcedRow({ units, facts, warnings, receipt }) {
+  const [first, ...rest] = facts.load, came = [];
+  if (receipt) {
+    came.push(`${whole.format(receipt.received)} came`);
+    if (receipt.short) came.push(`${whole.format(receipt.short)} short`);
+    if (receipt.over) came.push(`${whole.format(receipt.over)} too many`);
+    if (receipt.rejected) came.push(`${whole.format(receipt.rejected)} go back`);
+  }
+  return h("div", { class: "truck" },
+    h("p", {}, h("b", {}, facts.supplier), h("span", { class: "when" }, receipt ? "Booked in" : facts.state === "Due today" ? "Due today" : `${facts.state === "Overdue" ? "Overdue since" : "Due"} ${facts.dueName}`)),
+    h("p", { class: "note" }, receipt ? `${came.join(", ")}.` : `${plural(units, "unit")}: ${whole.format(first.quantity)} x ${first.name}${rest.length ? ` and ${plural(rest.length, "more line")}` : ""}`),
+    receipt ? null : warnings.map((text) => h("p", { class: "note warn" }, `${text}.`)),
+    h("p", { class: "actions" }, receipt ? h("a", { class: "button quiet", href: `${API}trucks/${encodeURIComponent(facts.uid)}/receipt`, download: "" }, "Receipt for the supplier")
+      : h("button", { type: "button", onclick: () => bookIn(facts) }, "It is here: book it in")));
+}
+
+async function announce(file) {
+  const result = await change("Reading the despatch advice", () => call("despatch-advices", { method: "POST", headers: { "Content-Type": "application/xml" }, body: file }));
+  if (!result) return;
+  const truck = page.announced.find((row) => row.facts.uid === result.truck);
+  openDialog(result.again ? "Nothing new" : "The truck is expected",
+    h("p", {}, result.again ? `Despatch advice ${result.document} came in before. There is still one truck for it.`
+      : `${truck.facts.supplier} comes on ${truck.facts.dueName} with ${plural(truck.units, "unit")}. Lots and dates are filled in when you book it in.`),
+    result.warnings.length ? h("ul", {}, result.warnings.map((text) => h("li", {}, `${text}.`))) : null);
 }
 
 // ---------------------------------------------------------------- dock sheet
@@ -322,7 +388,7 @@ async function settings() {
       h("div", { class: "actions" }, h("button", { type: "button", class: "quiet", onclick: () => {
         $("dialog").close();
         change("Going back to Friday 11 December", () => post("reset", {}));
-      } }, "Start again from Friday 11 December"), h("p", { class: "note", style: "flex:1 1 30ch;margin:0" }, "Deletes the issues, receipts and notes made with this page. The contest data stays.")));
+      } }, "Start again from Friday 11 December"), h("p", { class: "note", style: "flex:1 1 30ch;margin:0" }, "Deletes the issues, receipts, notes and announced trucks made with this page. The contest data stays.")));
   } catch (error) {
     complain(error);
   }
@@ -402,7 +468,7 @@ async function load() {
   $("forward").onclick = () => moveTo(after);
   $("headline").textContent = page.headline;
   $("subline").textContent = subline();
-  renderNumbers(); renderChanges(); renderSheet(); renderItems(); renderSuppliers(); renderAir(); renderStock(); renderRevenue();
+  renderNumbers(); renderChanges(); renderSheet(); renderItems(); renderAnnounced(); renderSuppliers(); renderAir(); renderStock(); renderRevenue();
   $("main").setAttribute("aria-busy", "false");
 }
 

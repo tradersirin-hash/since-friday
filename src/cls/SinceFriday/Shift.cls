@@ -252,7 +252,8 @@ ClassMethod Remembered(day As %Integer) As %DynamicObject
 	quit ##class(%DynamicAbstractObject).%FromJSON(shift.issues)
 }
 
-/// Back to the first day, as after the installation: our issues, spells and shifts are deleted.
+/// Back to the first day, as after the installation: our issues, spells, shifts and announced
+/// trucks are deleted.
 /// SCO never raises a second issue for a record whose issue was closed, so a replay needs this.
 ClassMethod Reset() As %Status
 {
@@ -291,6 +292,7 @@ ClassMethod Rewind(day As %Integer) [ Private ]
 	}
 	&sql(DELETE FROM SinceFriday.Shift WHERE day >= :day)
 	do ##class(SinceFriday.Dock).Undo(day)
+	do ##class(SinceFriday.UBL.DespatchAdvice).Undo(day)
 }
 
 ClassMethod LastBefore(day As %Integer) As %Integer [ Private ]

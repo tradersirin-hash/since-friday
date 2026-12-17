@@ -28,15 +28,22 @@ ClassMethod Truck(uid As %String) As %DynamicObject
 	do facts.%Set("weekend", '##class(SinceFriday.Clock).IsWorkingDay(due), "boolean")
 	set facts.state = ##class(SinceFriday.Rules).TruckState(truck.estimatedTimeOfArrival, truck.actualTimeOfArrival)
 
-	set facts.load = []
-	&sql(DECLARE load CURSOR FOR SELECT l.productId, p.name, l.quantityShipped, s.ordersDueSoon INTO :part, :name, :quantity, :soon
+	// A supplier that sent a DespatchAdvice told us the lots as well.
+	set facts.load = [], told = {}, advice = ##class(SinceFriday.UBL.DespatchAdvice).ContentOf(uid)
+	if $isobject(advice) {
+		set iterator = advice.lines.%GetIterator()
+		while iterator.%GetNext(.index, .line) { do told.%Set(line.line, line) }
+	}
+	&sql(DECLARE load CURSOR FOR SELECT l.lineNumber, l.productId, p.name, l.quantityShipped, s.ordersDueSoon INTO :number, :part, :name, :quantity, :soon
 		FROM SC_Data.SupplyShipmentLine l LEFT JOIN SC_Data.Product p ON p.uid = l.productId LEFT JOIN SinceFriday.ShortPart s ON s.productId = l.productId
 		WHERE l.supplyShipmentId = :uid ORDER BY s.ordersDueSoon DESC, l.quantityShipped DESC)
 	&sql(OPEN load)
 	for {
 		&sql(FETCH load)
 		quit:SQLCODE
-		do facts.load.%Push({"part": (part), "name": (name), "quantity": (+quantity), "short": (+soon > 0)})
+		set line = {"line": (number), "part": (part), "name": (name), "quantity": (+quantity), "short": (+soon > 0)}, said = told.%Get(number)
+		if $isobject(said) set line.lotNumber = said.lotNumber, line.expires = said.expires
+		do facts.load.%Push(line)
 	}
 	&sql(CLOSE load)
 

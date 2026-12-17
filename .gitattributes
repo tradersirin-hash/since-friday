@@ -5,3 +5,5 @@
 *.mp4 binary
 *.pdf binary
 *.pbix binary
+# The OASIS schemas stay byte for byte as published, see ubl/xsd/SHA256SUMS.
+ubl/xsd/**/*.xsd -text

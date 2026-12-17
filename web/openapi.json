@@ -2,7 +2,7 @@
  "openapi": "3.0.3",
  "info": {
   "title": "Since Friday",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": {
    "name": "MIT",
    "url": "https://opensource.org/licenses/MIT"
@@ -496,14 +496,34 @@
           "type": "array",
           "items": {
            "type": "object",
+           "required": [
+            "received"
+           ],
            "properties": {
+            "line": {
+             "type": "string",
+             "description": "Line of the shipment; needed only when a part is on it twice"
+            },
             "part": {
              "type": "string"
             },
             "received": {
-             "type": "integer"
+             "type": "integer",
+             "description": "Units that came off the truck"
+            },
+            "rejected": {
+             "type": "integer",
+             "description": "How many of them go back; the rest becomes stock"
+            },
+            "reason": {
+             "type": "string",
+             "description": "Why they go back"
             },
             "expires": {
+             "type": "string",
+             "format": "date"
+            },
+            "lotNumber": {
              "type": "string"
             }
            }
@@ -518,6 +538,12 @@
           "part": "PART001",
           "received": 430,
           "expires": "2027-06-30"
+         },
+         {
+          "part": "PART002",
+          "received": 200,
+          "rejected": 12,
+          "reason": "Cartons crushed"
          }
         ]
        }
@@ -529,7 +555,17 @@
       "description": "Booked in; issues and the packing plan are up to date",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {},
+        "example": {
+         "received": "a7783409-20c5-5eb8-b3fc-ceae458caa0b",
+         "receipt": {
+          "number": "RA-A7783409",
+          "received": 1008,
+          "short": 12,
+          "rejected": 150,
+          "over": 10
+         }
+        }
        }
       }
      },
@@ -540,6 +576,128 @@
         "schema": {
          "$ref": "#/components/schemas/Error"
         }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "summary": "The receipt for the supplier: an OASIS UBL 2.1 ReceiptAdvice",
+    "parameters": [
+     {
+      "name": "uid",
+      "in": "path",
+      "required": true,
+      "description": "SCO supply shipment",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "What came, what is short and what goes back",
+      "content": {
+       "application/xml": {
+        "schema": {}
+       }
+      }
+     },
+     "404": {
+      "description": "The truck is not booked in",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/despatch-advices": {
+   "post": {
+    "summary": "A supplier announces a truck: an OASIS UBL 2.1 DespatchAdvice becomes a shipment in SCO",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/xml": {
+       "schema": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The truck is expected. again is true when the same document came in before; then nothing changed",
+      "content": {
+       "application/json": {
+        "schema": {},
+        "example": {
+         "truck": "a7783409-20c5-5eb8-b3fc-ceae458caa0b",
+         "document": "NPC-DA-20417",
+         "warnings": [
+          "150 x Milk Chocolate Truffles (12 ct) expires on 31 Dec, 17 days after it arrives: too late for a store"
+         ],
+         "again": false
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "The document is not valid or does not fit to SCO; the message lists what is wrong",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "The number was used for another document, or SCO knows the shipment already",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Larger than 1 MB",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "502": {
+      "description": "SCO's production does not answer",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/despatch-advices/sample": {
+   "get": {
+    "summary": "A sample document that fits to the contest data",
+    "responses": {
+     "200": {
+      "description": "DespatchAdvice",
+      "content": {
+       "application/xml": {
+        "schema": {}
        }
       }
      }

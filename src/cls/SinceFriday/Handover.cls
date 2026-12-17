@@ -23,6 +23,7 @@ ClassMethod Today() As %DynamicObject
 	set page.stock = ##class(SinceFriday.Numbers).Value("SinceFridayUnshippableStock", "state")
 	set page.shortParts = ..ShortParts()
 	set page.trucks = ..Trucks(today, next, previous)
+	set page.announced = ##class(SinceFriday.UBL.DespatchAdvice).List()
 	set page.weather = ..Weather(today)
 	set page.items = ##class(SinceFriday.Lots).Items()
 	set page.headline = ..Headline(page)

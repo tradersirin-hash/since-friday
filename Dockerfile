@@ -16,6 +16,7 @@ RUN python3 tools/fetch_dataset.py dataset
 COPY --chown=irisowner:irisowner docker/ docker/
 COPY --chown=irisowner:irisowner weather/ weather/
 COPY --chown=irisowner:irisowner data/ data/
+COPY --chown=irisowner:irisowner ubl/ ubl/
 COPY --chown=irisowner:irisowner src/ src/
 COPY --chown=irisowner:irisowner tests/ tests/
 RUN bash docker/install.sh

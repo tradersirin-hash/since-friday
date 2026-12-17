@@ -3,9 +3,9 @@
 <Document name="since-friday.ZPM">
 <Module>
   <Name>since-friday</Name>
-  <Version>1.0.0</Version>
-  <Description>What changed in the warehouse while you were away: a handover between working days on InterSystems Supply Chain Orchestrator. Also prints any IRIS BI dashboard as a PDF.</Description>
-  <Keywords>supply chain orchestrator,SCO,warehouse,Business KPI,issue management,IRIS BI,dashboard,PDF,embedded python</Keywords>
+  <Version>1.1.0</Version>
+  <Description>What changed in the warehouse while you were away: a handover between working days on InterSystems Supply Chain Orchestrator. Takes OASIS UBL 2.1 despatch advices from suppliers and answers with receipt advices. Also prints any IRIS BI dashboard as a PDF.</Description>
+  <Keywords>supply chain orchestrator,SCO,warehouse,Business KPI,issue management,interoperability,OASIS,UBL,XML,IRIS BI,dashboard,PDF,embedded python</Keywords>
   <License>
     <Title>MIT</Title>
     <URI>https://opensource.org/licenses/MIT</URI>
@@ -17,6 +17,7 @@
   <Resource Name="%ZSinceFriday.REST.CLS"/>
   <Resource Name="SinceFriday.PKG"/>
   <FileCopy Name="data/" Target="${mgrdir}sincefriday/data/"/>
+  <FileCopy Name="ubl/" Target="${mgrdir}sincefriday/ubl/"/>
   <FileCopy Name="web/" Target="${mgrdir}sincefriday/web/"/>
   <FileCopy Name="src/python/" Target="${mgrdir}python/"/>
   <Invoke Class="SinceFriday.Setup" Method="InstallPackage" Phase="Activate" When="After">

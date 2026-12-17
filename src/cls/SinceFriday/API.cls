@@ -6,7 +6,8 @@ Parameter CHARSET = "utf-8";
 
 Parameter CONTENTTYPE = "application/json";
 
-Parameter CONVERTINPUTSTREAM = 1;
+/// Bodies come in as bytes: an XML document names its encoding itself. Text reads all others as UTF-8.
+Parameter CONVERTINPUTSTREAM = 0;
 
 Parameter HandleCorsRequest = 0;
 
@@ -26,6 +27,9 @@ XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
 <Route Url="/v1/issues" Method="GET" Call="GetIssues"/>
 <Route Url="/v1/issues/:uid/close" Method="POST" Call="CloseIssue"/>
 <Route Url="/v1/trucks/:uid/receipt" Method="POST" Call="ReceiveTruck"/>
+<Route Url="/v1/trucks/:uid/receipt" Method="GET" Call="GetReceipt"/>
+<Route Url="/v1/despatch-advices" Method="POST" Call="AnnounceTruck"/>
+<Route Url="/v1/despatch-advices/sample" Method="GET" Call="SampleAdvice"/>
 <Route Url="/v1/dock-sheet" Method="POST" Call="ReceiveSheet"/>
 <Route Url="/v1/dock-sheet/sample" Method="GET" Call="SampleSheet"/>
 <Route Url="/v1/weather/refresh" Method="POST" Call="RefreshWeather"/>
@@ -38,13 +42,13 @@ XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
 }
 
 /// A web page on another site can send simple form posts to this address without asking. Posts here
-/// must be JSON or CSV, which browsers only send across sites after a permission this API never gives.
+/// must be JSON, CSV or XML, which browsers only send across sites after a permission this API never gives.
 ClassMethod OnPreDispatch(pUrl As %String, pMethod As %String, ByRef pContinue As %Boolean) As %Status
 {
 	set pContinue = 1
 	if (pMethod '= "POST"), (pMethod '= "PUT") quit $$$OK
 	set type = $zconvert($zstrip($piece(%request.ContentType, ";"), "<>W"), "L")
-	if (type = "application/json") || (type = "text/csv") quit $$$OK
+	if $listfind($listbuild("application/json", "text/csv", "application/xml", "text/xml"), type) quit $$$OK
 	set pContinue = 0
 	quit ..Fail(415, "Send this request with Content-Type: application/json")
 }
@@ -111,12 +115,51 @@ ClassMethod ReceiveTruck(uid As %String) As %Status
 	set body = ..Body()
 	set status = ##class(SinceFriday.Dock).Receive(uid, body.arrived, body.lines)
 	if $$$ISOK(status) set status = ##class(SinceFriday.Shift).Refresh()
-	quit ..Done(status, {"received": (uid)})
+	quit ..Done(status, {"received": (uid), "receipt": (##class(SinceFriday.Dock).Totals(uid))})
+}
+
+/// The receipt for the supplier, as a UBL 2.1 ReceiptAdvice.
+ClassMethod GetReceipt(uid As %String) As %Status
+{
+	set status = ##class(SinceFriday.UBL.ReceiptAdvice).Write(uid, .document, .number)
+	if $$$ISERR(status) quit ..Fail(404, $system.Status.GetErrorText(status))
+	quit ..Document(document, number_".xml")
+}
+
+/// A supplier announces a truck with a UBL 2.1 DespatchAdvice.
+ClassMethod AnnounceTruck() As %Status
+{
+	if '$isobject(%request.Content) || (%request.Content.Size = 0) quit ..Fail(400, "Send a UBL 2.1 DespatchAdvice as the body of the request")
+	set status = ##class(SinceFriday.UBL.Service).Announce(%request.Content, .outcome)
+	if $$$ISERR(status) quit ..Fail(502, $system.Status.GetErrorText(status))
+	if outcome.code '= 200 quit ..Fail(outcome.code, outcome.message)
+	if 'outcome.again set status = ##class(SinceFriday.Shift).Refresh()
+	set warnings = []
+	for i = 1:1:outcome.warnings.Count() { do warnings.%Push(outcome.warnings.GetAt(i)) }
+	set answer = {"truck": (outcome.truckUid), "document": (outcome.documentId), "warnings": (warnings)}
+	do answer.%Set("again", outcome.again, "boolean")
+	quit ..Done(status, answer)
+}
+
+/// The sample in ubl/samples, to try it out and to copy.
+ClassMethod SampleAdvice() As %Status
+{
+	set file = ##class(%Stream.FileBinary).%New()
+	$$$QuitOnError(file.LinkToFile(##class(SinceFriday.Setup).Folder("ubl")_"samples/despatch-advice.xml"))
+	quit ..Document(file, "despatch-advice.xml")
+}
+
+/// XML goes out byte by byte, as it was written and checked.
+ClassMethod Document(xml As %Stream.Object, name As %String) As %Status [ Private ]
+{
+	set %response.ContentType = "application/xml", %response.CharSet = "", %response.NoCharSetConvert = 1
+	do %response.SetHeader("Content-Disposition", "attachment; filename="_name)
+	quit xml.OutputToDevice()
 }
 
 ClassMethod ReceiveSheet() As %Status
 {
-	set text = $select($isobject(%request.Content): %request.Content.Read(1000000), 1: "")
+	set text = ..Text()
 	if $isobject(%request.Content), '%request.Content.AtEnd quit ..Fail(400, "A dock sheet can have up to 1 MB")
 	set result = ##class(SinceFriday.Dock).ReceiveSheet(text)
 	set status = $$$OK
@@ -189,15 +232,21 @@ ClassMethod Query(name As %String, default As %String = "") As %String [ Private
 	quit $select(value = "": default, 1: value)
 }
 
+ClassMethod Text() As %String [ Private ]
+{
+	if '$isobject(%request.Content) quit ""
+	quit $zconvert(%request.Content.Read(1000000), "I", "UTF8")
+}
+
 ClassMethod Body() As %DynamicObject [ Private ]
 {
-	if '$isobject(%request.Content) quit {}
 	try {
-		set body = ##class(%DynamicAbstractObject).%FromJSON(%request.Content)
+		set body = ##class(%DynamicAbstractObject).%FromJSON(..Text())
 	} catch {
 		set body = {}
 	}
-	quit $select(body.%IsA("%DynamicObject"): body, 1: {})
+	if $isobject(body), body.%IsA("%DynamicObject") quit body
+	quit {}
 }
 
 ClassMethod Done(status As %Status, body As %DynamicObject) As %Status [ Private ]
@@ -216,7 +265,7 @@ ClassMethod Answer(body As %DynamicAbstractObject) As %Status [ Private ]
 
 ClassMethod Fail(code As %Integer, message As %String) As %Status [ Private ]
 {
-	set %response.Status = code_" "_$case(code, 400: "Bad Request", 404: "Not Found", 415: "Unsupported Media Type", 502: "Bad Gateway", : "Error")
+	set %response.Status = code_" "_$case(code, 400: "Bad Request", 404: "Not Found", 409: "Conflict", 413: "Content Too Large", 415: "Unsupported Media Type", 502: "Bad Gateway", : "Error")
 	set body = {"error": (code), "message": ($replace(message, "ERROR #5001: ", ""))}
 	do body.%ToJSON()
 	quit $$$OK

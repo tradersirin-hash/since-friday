@@ -3,7 +3,7 @@
 Class SinceFriday.Setup [ Abstract, Final ]
 {
 
-/// Folder with data/ and web/. The IPM package keeps them in another place than the container.
+/// Folder with data/, ubl/ and web/. The IPM package keeps them in another place than the container.
 ClassMethod Folder(name As %String) As %String
 {
 	quit $get(^SinceFriday.Folder, "/opt/sincefriday/")_name_"/"
@@ -144,12 +144,12 @@ ClassMethod CreateWebApplications(login As %Boolean = 0) As %Status
 ClassMethod GrantTables() [ Private ]
 {
 	for schema = "SC_Data", "SC_Core_Data_Internal", "SC_Core_Analytics_KPI" { do ..Grant("SELECT ON SCHEMA "_schema) }
-	do ..Grant("SELECT, INSERT, UPDATE, DELETE ON SCHEMA SinceFriday")
+	for schema = "SinceFriday", "SinceFriday_UBL" { do ..Grant("SELECT, INSERT, UPDATE, DELETE ON SCHEMA "_schema) }
 	// Before SCO starts an analysis it checks whether somebody is working on the issue in a workflow.
 	do ..Grant("SELECT ON EnsLib_Workflow.TaskResponse")
 	// SCO finds the records behind a KPI in the fact tables of the cubes.
 	for cube = "Trucks", "Lots", "Orders", "Sales", "Damp" { do ..Grant("SELECT ON SCHEMA SinceFriday_Cube_"_cube) }
-	for table = "Issue", "DampSpell", "HumidityReading", "ProductInventory", "SupplyShipment" {
+	for table = "Issue", "DampSpell", "HumidityReading", "ProductInventory", "SupplyShipment", "SupplyShipmentLine" {
 		do ..Grant("INSERT, UPDATE, DELETE ON SC_Data."_table)
 	}
 	do ..Grant("INSERT, UPDATE, DELETE ON SCHEMA SC_Core_Data_Internal")
@@ -161,15 +161,20 @@ ClassMethod Grant(privilege As %String) [ Private ]
 	if result.%SQLCODE < 0 $$$ThrowStatus($$$ERROR($$$SQLError, result.%SQLCODE, privilege_": "_result.%Message))
 }
 
-/// Items we add to SCO's default production: name, class, seconds between calls (services only).
+/// Items we add to SCO's default production: name, class, settings of the adapter. A path that starts
+/// with "ubl/" is below our own folder. Items that only our own code calls need no job of their own.
 XData ProductionItems [ MimeType = application/json ]
 {
 [
-  ["Since Friday Weather", "SinceFriday.Weather.Service", 3600],
-  ["Since Friday Weather Process", "SinceFriday.Weather.Process", ""],
-  ["Since Friday Truck Analysis", "SinceFriday.Analysis.Truck", ""],
-  ["Since Friday Lot Analysis", "SinceFriday.Analysis.Lot", ""],
-  ["Since Friday Damp Analysis", "SinceFriday.Analysis.Damp", ""]
+  ["Since Friday Weather", "SinceFriday.Weather.Service", {"CallInterval": 3600}],
+  ["Since Friday Weather Process", "SinceFriday.Weather.Process"],
+  ["Since Friday Truck Analysis", "SinceFriday.Analysis.Truck"],
+  ["Since Friday Lot Analysis", "SinceFriday.Analysis.Lot"],
+  ["Since Friday Damp Analysis", "SinceFriday.Analysis.Damp"],
+  ["Since Friday UBL Files", "SinceFriday.UBL.FileService", {"FilePath": "ubl/in/", "FileSpec": "*.xml", "Charset": "Binary"}],
+  ["Since Friday UBL API", "SinceFriday.UBL.Service"],
+  ["Since Friday UBL Trucks", "SinceFriday.UBL.Process"],
+  ["Since Friday UBL Receipts", "SinceFriday.UBL.FileOperation", {"FilePath": "ubl/out/", "Charset": "Binary", "Overwrite": 1}]
 ]
 }
 
@@ -182,6 +187,10 @@ ClassMethod ExtendProduction() As %Status
 		set name = "SC.Core.BP.SCDefaultProduction"
 		set production = ##class(Ens.Config.Production).%OpenId(name)
 		if '$isobject(production) $$$ThrowStatus($$$ERROR($$$GeneralError, "Production "_name_" is missing"))
+		for folder = "in", "out", "refused" {
+			set path = ##class(SinceFriday.UBL.Service).Folder(folder)
+			if '##class(%File).DirectoryExists(path), '##class(%File).CreateDirectoryChain(path) $$$ThrowStatus($$$ERROR($$$GeneralError, "Cannot make the folder "_path))
+		}
 		set xdata = ##class(%Dictionary.CompiledXData).%OpenId($classname()_"||ProductionItems")
 		set iterator = ##class(%DynamicAbstractObject).%FromJSON(xdata.Data).%GetIterator()
 		while iterator.%GetNext(.index, .row) {
@@ -191,17 +200,24 @@ ClassMethod ExtendProduction() As %Status
 				set item.Name = row.%Get(0)
 				do production.Items.Insert(item)
 			}
-			set item.ClassName = row.%Get(1), item.Category = "Since Friday", item.PoolSize = 1, item.Enabled = 1
-			if row.%Get(2) '= "" {
-				do item.Settings.Clear()
+			set item.ClassName = row.%Get(1), item.Category = "Since Friday", item.Enabled = 1
+			set item.PoolSize = $select(row.%Get(1) = "SinceFriday.UBL.Service": 0, 1: 1)
+			continue:'$isobject(row.%Get(2))
+			do item.Settings.Clear()
+			set settings = row.%Get(2).%GetIterator()
+			while settings.%GetNext(.name, .value) {
 				set setting = ##class(Ens.Config.Setting).%New()
-				set setting.Target = "Adapter", setting.Name = "CallInterval", setting.Value = row.%Get(2)
+				set setting.Target = "Adapter", setting.Name = name
+				set setting.Value = $select($extract(value, 1, 4) = "ubl/": ..Folder("ubl")_$extract(value, 5, *), 1: value)
 				do item.Settings.Insert(setting)
 			}
 		}
 		$$$ThrowOnError(production.%Save())
 		$$$ThrowOnError(production.SaveToClass())
+		// Starting a new item ends every open transaction. IPM installs in one and wants to end it itself.
+		set level = $tlevel
 		if ##class(Ens.Director).IsProductionRunning() $$$ThrowOnError(##class(Ens.Director).UpdateProduction(30))
+		while $tlevel < level { tstart }
 	} catch error {
 		set status = error.AsStatus()
 	}
@@ -311,7 +327,8 @@ ClassMethod LoadCoordinates(file As %String) [ Language = python, Private ]
                 )
 }
 
-/// Row counts of the data set at the pinned commit. A different count means a broken load.
+/// Row counts of the data set at the pinned commit. A different count means a broken load. What came in
+/// through this app since then does not count, so a newer version can be installed on a system in use.
 ClassMethod CheckContestData() As %Status
 {
 	set expected = {
@@ -320,11 +337,15 @@ ClassMethod CheckContestData() As %Status
 		"SalesOrder": 3620, "SalesOrderLine": 7161, "SalesShipment": 4204, "SalesShipmentLine": 6625,
 		"Supplier": 6, "SupplyShipment": 1777, "SupplyShipmentLine": 2786
 	}
+	&sql(SELECT COUNT(*) INTO :own("SupplyShipment") FROM SinceFriday_UBL.DespatchAdvice)
+	&sql(SELECT COUNT(*) INTO :own("SupplyShipmentLine") FROM SC_Data.SupplyShipmentLine WHERE supplyShipmentId IN (SELECT truckUid FROM SinceFriday_UBL.DespatchAdvice))
+	&sql(SELECT SUM($LISTLENGTH(lots)) INTO :own("ProductInventory") FROM SinceFriday.Dock)
 	set iterator = expected.%GetIterator(), wrong = ""
 	while iterator.%GetNext(.table, .rows) {
 		set result = ##class(%SQL.Statement).%ExecDirect(, "SELECT COUNT(*) AS n FROM SC_Data."_table)
 		do result.%Next()
-		if result.n '= rows set wrong = wrong_" "_table_": "_result.n_" instead of "_rows_";"
+		set found = result.n - $get(own(table))
+		if found '= rows set wrong = wrong_" "_table_": "_found_" instead of "_rows_";"
 	}
 	quit $select(wrong = "": $$$OK, 1: $$$ERROR($$$GeneralError, "Contest data is incomplete."_wrong))
 }

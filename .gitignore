@@ -3,5 +3,7 @@ __pycache__/
 .env
 .venv/
 out/
+/ubl/in/
+/ubl/refused/
 dataset/
 .pbi/

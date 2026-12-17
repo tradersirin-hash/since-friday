@@ -17,10 +17,17 @@ Property fromSheet As %Boolean [ InitialExpression = 0 ];
 /// Business date on which it was booked in.
 Property bookedOn As %Date [ InitialExpression = {##class(SinceFriday.Clock).Today()} ];
 
+/// JSON: what came, line by line. The receipt for the supplier is written from it. Stays the last
+/// property: IRIS stores them in this order, and bookings of version 1.0.0 have to stay readable.
+Property receipt As %Stream.GlobalCharacter;
+
 Index uidIndex On shipmentUid [ IdKey, Unique ];
 
-/// Book one truck in. lines: [{"part": …, "received": …, "expires": "YYYY-MM-DD" or ""}].
-/// Without lines everything on the shipment counts as received, with no expiry date yet.
+/// Book one truck in. lines: [{"part": …, "received": …, "expires": "YYYY-MM-DD" or ""}], and if you
+/// have them "line" (number of the line on the shipment), "lotNumber", "rejected" and "reason".
+/// received is what came off the truck, rejected how much of that goes back; the rest becomes stock.
+/// What is not said about a lot comes from the DespatchAdvice, when there is one. Without lines
+/// everything on the shipment counts as received.
 /// Run SinceFriday.Shift.Refresh afterwards: one refresh serves any number of trucks.
 ClassMethod Receive(uid As %String, arrived As %String = "", lines As %DynamicArray = "", fromSheet As %Boolean = 0) As %Status
 {
@@ -36,47 +43,110 @@ ClassMethod Receive(uid As %String, arrived As %String = "", lines As %DynamicAr
 		if $extract(arrived, 1, 10) ] today $$$ThrowStatus($$$ERROR($$$GeneralError, "A truck cannot arrive after today, "_today))
 
 		set booking = ..%New(), booking.shipmentUid = uid, booking.oldStatus = truck.status, booking.fromSheet = fromSheet
-		if '$isobject(lines) set lines = ..LinesOf(uid)
+		set receipt = {"lines": (..Expected(uid))}
+		if '$isobject(lines) set lines = ..Everything(receipt.lines)
 		set iterator = lines.%GetIterator()
 		while iterator.%GetNext(.index, .line) {
-			set part = line.part
-			&sql(SELECT COUNT(*) INTO :known FROM SC_Data.SupplyShipmentLine WHERE supplyShipmentId = :uid AND productId = :part)
-			if known = 0 $$$ThrowStatus($$$ERROR($$$GeneralError, part_" is not on truck "_$extract(uid, 1, 8)))
-			if '$isvalidnum(line.received) || (line.received < 0) || (line.received \ 1 '= +line.received) $$$ThrowStatus($$$ERROR($$$GeneralError, "Not a number of units: "_line.received))
-			if line.expires '= "", $zdateh(line.expires, 3, , , , , , , "") = "" $$$ThrowStatus($$$ERROR($$$GeneralError, "Not a date: "_line.expires))
-			continue:line.received=0
+			set expected = ..Match(receipt.lines, line, .used)
+			if '$isobject(expected) $$$ThrowStatus($$$ERROR($$$GeneralError, $select(line.part '= "": line.part, 1: "Line "_line.line)_" is not on truck "_$extract(uid, 1, 8)))
+			set received = ..Units(line.received), rejected = $select(line.rejected = "": 0, 1: ..Units(line.rejected))
+			if rejected > received $$$ThrowStatus($$$ERROR($$$GeneralError, "Only "_received_" came, so "_rejected_" cannot go back"))
+			if rejected > 0, $zstrip(line.reason, "<>W") = "" $$$ThrowStatus($$$ERROR($$$GeneralError, "Say why "_rejected_" x "_##class(SinceFriday.Rules).ProductName(expected.part)_" go back. The supplier reads it on the receipt"))
+			set expires = $select(line.%IsDefined("expires"): line.expires, 1: expected.expires)
+			if expires '= "", $zdateh(expires, 3, , , , , , , "") = "" $$$ThrowStatus($$$ERROR($$$GeneralError, "Not a date: "_expires))
+			set lotNumber = $extract($select(line.%IsDefined("lotNumber"): line.lotNumber, 1: expected.lotNumber), 1, 128)
+			do expected.%Set("received", expected.received + received, "number"), expected.%Set("rejected", expected.rejected + rejected, "number")
+			if rejected > 0 set expected.reason = expected.reason_$select(expected.reason = "": "", 1: "; ")_$extract($zstrip(line.reason, "<>W"), 1, 500)
+			continue:received=0
+			do expected.lots.%Push({"lotNumber": (lotNumber), "expires": (expires)})
+			continue:received=rejected
 			set lot = ##class(SC.Data.ProductInventory).%New()
-			set lot.uid = $extract(uid, 1, 8)_"-"_part_"-"_(index + 1)
-			set lot.productId = part, lot.siteLocationId = truck.destinationLocationId
-			set lot.quantity = line.received, lot.quantityUom = "Each", lot.storageDate = arrived
+			set lot.uid = $extract(uid, 1, 8)_"-"_expected.part_"-"_(index + 1)
+			set lot.productId = expected.part, lot.siteLocationId = truck.destinationLocationId, lot.lotNumber = lotNumber
+			set lot.quantity = received - rejected, lot.quantityUom = "Each", lot.storageDate = arrived
 			set lot.locationNumber = "DOCK-00"
-			if line.expires '= "" set lot.expirationDate = line.expires_" 00:00:00"
+			if expires '= "" set lot.expirationDate = expires_" 00:00:00"
 			$$$ThrowOnError(lot.%Save())
 			do booking.lots.Insert(lot.uid)
 		}
 		set truck.actualTimeOfArrival = arrived, truck.status = "Delivered"
 		$$$ThrowOnError(truck.%Save())
+		do receipt.%ToJSON(booking.receipt)
 		$$$ThrowOnError(booking.%Save())
 		tcommit
 	} catch error {
 		trollback
 		set status = error.AsStatus()
 	}
+	// The goods are in, whether or not the production can pass the receipt on right now.
+	if $$$ISOK(status) do ##class(SinceFriday.UBL.Service).SendReceipt(uid)
 	quit status
 }
 
-ClassMethod LinesOf(uid As %String) As %DynamicArray [ Private ]
+/// The lines of a shipment before anything is counted, with what the supplier said about them.
+ClassMethod Expected(uid As %String) As %DynamicArray [ Private ]
 {
-	set lines = []
-	&sql(DECLARE load CURSOR FOR SELECT productId, quantityShipped INTO :part, :quantity FROM SC_Data.SupplyShipmentLine WHERE supplyShipmentId = :uid)
+	set lines = [], told = {}, advice = ##class(SinceFriday.UBL.DespatchAdvice).ContentOf(uid)
+	if $isobject(advice) {
+		set iterator = advice.lines.%GetIterator()
+		while iterator.%GetNext(.index, .line) { do told.%Set(line.line, line) }
+	}
+	&sql(DECLARE load CURSOR FOR SELECT lineNumber, productId, quantityShipped, purchaseOrderId, purchaseOrderLineNumber
+		INTO :number, :part, :quantity, :order, :orderLine FROM SC_Data.SupplyShipmentLine WHERE supplyShipmentId = :uid ORDER BY %ID)
 	&sql(OPEN load)
 	for {
 		&sql(FETCH load)
 		quit:SQLCODE
-		do lines.%Push({"part": (part), "received": (+quantity), "expires": ""})
+		set line = {"line": (number), "part": (part), "shipped": (+quantity), "received": 0, "rejected": 0, "reason": "", "lots": [], "order": (order), "orderLine": (orderLine)}
+		set said = told.%Get(number)
+		for name = "lotNumber", "expires", "unit", "despatchLine" { do line.%Set(name, $select($isobject(said): said.%Get(name), 1: "")) }
+		if $isobject(said), order = "" set line.order = said.order, line.orderLine = said.orderLine
+		do lines.%Push(line)
 	}
 	&sql(CLOSE load)
 	quit lines
+}
+
+ClassMethod Everything(expected As %DynamicArray) As %DynamicArray [ Private ]
+{
+	set lines = [], iterator = expected.%GetIterator()
+	while iterator.%GetNext(.index, .line) { do lines.%Push({"line": (line.line), "part": (line.part), "received": (line.shipped)}) }
+	quit lines
+}
+
+/// Line of the shipment that a counted line belongs to: by its number, otherwise the first one with this
+/// part that nobody counted yet. A part that was counted before is one more lot of the same line.
+ClassMethod Match(expected As %DynamicArray, line As %DynamicObject, ByRef used) As %DynamicObject [ Private ]
+{
+	set match = "", iterator = expected.%GetIterator()
+	while iterator.%GetNext(.index, .row) {
+		if line.line '= "" continue:row.line'=line.line
+		if (line.part '= "") || (line.line = "") continue:row.part'=line.part
+		if $data(used(index)) { set:match="" match = row continue }
+		set match = row, used(index) = ""
+		quit
+	}
+	quit match
+}
+
+ClassMethod Units(value As %String) As %Integer [ Private ]
+{
+	if '$isvalidnum(value) || (value < 0) || (value \ 1 '= +value) $$$ThrowStatus($$$ERROR($$$GeneralError, "Not a number of units: "_value))
+	quit +value
+}
+
+/// What came in with a truck, in one line. "" while it is on the road.
+ClassMethod Totals(uid As %String) As %DynamicObject
+{
+	set booking = ..%OpenId(uid)
+	if '$isobject(booking) || (booking.receipt.Size = 0) quit ""
+	set (received, short, rejected, over) = 0
+	set iterator = ##class(%DynamicAbstractObject).%FromJSON(booking.receipt).lines.%GetIterator()
+	while iterator.%GetNext(.index, .line) {
+		set received = received + line.received, rejected = rejected + line.rejected, missing = line.shipped - line.received
+		if missing > 0 { set short = short + missing } else { set over = over - missing }
+	}
+	quit {"number": (##class(SinceFriday.UBL.ReceiptAdvice).Number(uid)), "received": (received), "short": (short), "rejected": (rejected), "over": (over)}
 }
 
 /// Book in a whole dock sheet (CSV text: truck, arrived, part, received, expires). Trucks that are

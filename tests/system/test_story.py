@@ -26,7 +26,7 @@ FRIDAY, MONDAY = date(2026, 12, 11), date(2026, 12, 14)
 
 def call(path, body=None, method=None, kind="application/json", raw=False):
     """(HTTP status, answer)"""
-    data = None if body is None else body.encode() if isinstance(body, str) else json.dumps(body).encode()
+    data = body if body is None or isinstance(body, bytes) else body.encode() if isinstance(body, str) else json.dumps(body).encode()
     request = urllib.request.Request(BASE + path, data, {"Content-Type": kind} if data is not None else {}, method=method)
     try:
         with urllib.request.urlopen(request, timeout=120) as answer:
