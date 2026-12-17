@@ -153,13 +153,14 @@ The base image is `containers.intersystems.com/intersystems/supplychainorchestra
 On an SCO that runs already. IPM itself does not install in the SCO namespace ([known problem](https://github.com/intersystems-community/sco-bug-reports/issues/33)), so install it in `%SYS` and map it there with `zpm "enable -map -ns SC"`. Then, in the namespace `SC`:
 
 ```
+zpm "repo -r -n registry -reset-defaults"
 zpm "install since-friday"
 do $system.Status.DisplayError(##class(SinceFriday.Setup).Begin("/path/to/dataset/"))
 ```
 
-The folder holds the CSV files of the contest template, as your server sees it. If the data is loaded completely, the first line is enough.
+The first line tells IPM where the community registry is; a newly installed IPM knows none. Skip it if `zpm "repo -list"` shows the registry already. The folder in the last line holds the CSV files of the contest template, as your server sees it. If the data is loaded completely, you do not need the last line.
 
-It worked when the second line ends with `Since Friday is ready` after eight lines with `ok`, and `http://<your server>/sincefriday/` shows the page. From a clone, `zpm "load /path/to/since-friday"` does the same as the first line.
+It worked when the last line ends with `Since Friday is ready` after eight lines with `ok`, and `http://<your server>/sincefriday/` shows the page. From a clone, `zpm "load /path/to/since-friday"` does the same as the `install` line and needs no registry.
 
 Installed this way, the page asks for an IRIS user and the weather comes live from Open-Meteo. To see the native dashboard, also switch on analytics for the web application `/csp/sc` ([why](https://github.com/intersystems-community/sco-bug-reports/issues/34)).
 
