@@ -14,6 +14,8 @@ Then open **http://localhost:52773/sincefriday/**. No login, no API key, no shel
 
 **[Watch the demo on YouTube](https://youtu.be/n57MkDq3k4Y)** (2:43, captions, no sound)
 
+**[Try it online](https://since-friday.developer.iris-cloud.app/sincefriday/)**: no login, shared by all visitors. It goes back to Friday 11 December 15 minutes after the last change.
+
 Entry for the InterSystems Programming Contest "The Holiday Rush: Supply Chain".
 
 - [Five minutes as Sam](#five-minutes-as-sam)
@@ -203,7 +205,7 @@ How it is built, which SCO problems we met and what we did about them: [docs/ARC
 | Embedded Python | Eight methods in [src/cls](src/cls/SinceFriday) with `Language = python` (for example [Plan.cls](src/cls/SinceFriday/Plan.cls) and [Air.cls](src/cls/SinceFriday/Weather/Air.cls)) and the modules in [src/python](src/python): packing plan, humidity inside, dock sheet, PDF | + |
 | Docker Container Usage | [Dockerfile](Dockerfile), [compose.yaml](compose.yaml), one command: [Install](#install) | + |
 | IPM Package Deployment | [module.xml](module.xml), [how to install it and how to see that it worked](#with-ipm) | + |
-| Online Demo | | |
+| Online Demo | [https://since-friday.developer.iris-cloud.app/sincefriday/](https://since-friday.developer.iris-cloud.app/sincefriday/) on InterSystems Developer Cloud: the same image as the Docker install, no login, back to Friday 15 minutes after the last change. [How it runs and what is closed](docker/online/README.md) | + |
 | Implement an InterSystems Community Idea | [DP-I-165, OASIS UBL integration example](https://ideas.intersystems.com/ideas/DP-I-165): [what it does for Sam](#trucks-that-suppliers-announce-oasis-ubl), [samples, mapping and how to copy it](ubl/README.md), [src/cls/SinceFriday/UBL](src/cls/SinceFriday/UBL) | + |
 | Find a Bug in Supply Chain Orchestrator | Two reports with steps to reproduce: [an analysis call without a body answers HTTP 500](https://github.com/intersystems-community/sco-bug-reports/issues/83) and [a second request marks a finished analysis as failed](https://github.com/intersystems-community/sco-bug-reports/issues/84) | + |
 | Complete the Survey | Completed on 16 December 2026, with the link to our Open Exchange page as the project | + |
